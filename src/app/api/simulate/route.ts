@@ -42,18 +42,21 @@ export async function POST(req: Request) {
       : 95;
 
   const allowExpedited = Boolean(body.data.allowExpedited);
+  const iterations = typeof body.data.iterations === "number" ? body.data.iterations : undefined;
+  const expeditedEtaDays = typeof body.data.expeditedEtaDays === "number" ? body.data.expeditedEtaDays : undefined;
+  const expeditedPremiumPct = typeof body.data.expeditedPremiumPct === "number" ? body.data.expeditedPremiumPct : undefined;
   const activeSkus = sanitizeCustomSkus(body.data.customSkus) ?? SKUS;
   const rawShocks = Array.isArray(body.data.shocks) ? body.data.shocks : [];
-  const validated = validateStructuredShocks(
-    rawShocks,
-    activeSkus.map((s) => s.id)
-  );
+  const validated = validateStructuredShocks(rawShocks, activeSkus.map((s) => s.id));
   const simulation = runSimulationAndOptimize({
     skus: activeSkus,
     shocks: validated.shocks,
     serviceLevel,
     budgetInr,
     allowExpedited,
+    expeditedEtaDays,
+    expeditedPremiumPct,
+    iterations,
   });
 
   return NextResponse.json(

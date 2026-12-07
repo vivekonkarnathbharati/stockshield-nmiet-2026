@@ -18,13 +18,19 @@ describe("StockShieldWorkspace UI & Accessibility", () => {
 
     expect(screen.getByRole("main")).toBeInTheDocument();
     expect(screen.getByRole("tabpanel")).toBeInTheDocument();
-    expect(screen.getByLabelText(/Supplier Email or WhatsApp Disruption Note/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/Supplier Email, WhatsApp, or Voice Disruption Note/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/Working Capital PO Budget/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/Inspect SKU/i)).toBeInTheDocument();
     expect(screen.getByRole("table", { name: /Fan chart percentile summary/i })).toBeInTheDocument();
     expect(screen.getAllByText(/Evidence:/i).length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText(/500 seeded CRN runs/i)).toBeInTheDocument();
     expect(screen.getByText(/Recommended Action:/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/Three-Stage Scenario Comparison/i)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /Open simulation settings/i }));
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 
     if (INITIAL_SIM.recommendations[0]) {
       const poBtn = screen.getByRole("button", {
@@ -46,7 +52,7 @@ describe("StockShieldWorkspace UI & Accessibility", () => {
   it("shows validation error when analyzing an empty message", () => {
     render(<StockShieldWorkspace initialSimulation={INITIAL_SIM} />);
 
-    const textarea = screen.getByLabelText(/Supplier Email or WhatsApp Disruption Note/i);
+    const textarea = screen.getByLabelText(/Supplier Email, WhatsApp, or Voice Disruption Note/i);
     fireEvent.change(textarea, { target: { value: "   " } });
     fireEvent.click(screen.getByRole("button", { name: /Analyze Shock/i }));
 

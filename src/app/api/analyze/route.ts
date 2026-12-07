@@ -31,8 +31,11 @@ function extractSimParams(data: Record<string, unknown>) {
   const serviceLevel: ServiceLevel =
     typeof slRaw === "number" && VALID_SERVICE_LEVELS.has(slRaw) ? (slRaw as ServiceLevel) : 95;
   const allowExpedited = Boolean(data.allowExpedited);
+  const iterations = typeof data.iterations === "number" ? data.iterations : undefined;
+  const expeditedEtaDays = typeof data.expeditedEtaDays === "number" ? data.expeditedEtaDays : undefined;
+  const expeditedPremiumPct = typeof data.expeditedPremiumPct === "number" ? data.expeditedPremiumPct : undefined;
   const activeSkus = sanitizeCustomSkus(data.customSkus) ?? SKUS;
-  return { budgetInr, serviceLevel, allowExpedited, activeSkus };
+  return { budgetInr, serviceLevel, allowExpedited, expeditedEtaDays, expeditedPremiumPct, iterations, activeSkus };
 }
 
 export async function POST(req: Request) {
@@ -51,10 +54,13 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Suspicious instructions detected. Please submit a clean disruption message." }, { status: 400, headers: NO_STORE });
   }
 
-  const { budgetInr, serviceLevel, allowExpedited, activeSkus } = extractSimParams(body.data);
+  const { budgetInr, serviceLevel, allowExpedited, expeditedEtaDays, expeditedPremiumPct, iterations, activeSkus } = extractSimParams(body.data);
   const parsed = await parseDisruptionMessage(message);
   const validated = validateProposedShocks(parsed.rawShocks, message, activeSkus.map((s) => s.id));
-  const simulation = runSimulationAndOptimize({ skus: activeSkus, shocks: validated.shocks, serviceLevel, budgetInr, allowExpedited });
+  const simulation = runSimulationAndOptimize({
+    skus: activeSkus, shocks: validated.shocks, serviceLevel, budgetInr,
+    allowExpedited, expeditedEtaDays, expeditedPremiumPct, iterations,
+  });
   const brief = parsed.source === "gemini"
     ? await generateTradeoffBrief(simulation)
     : { bullets: buildTemplateBullets(simulation), source: "template" as const };

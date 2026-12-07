@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import type { VoiceLang } from "@/components/SettingsModal";
 import { PRESET_SCENARIOS } from "@/data/presets";
 import { SKUS } from "@/data/skus";
 import { buildTemplateBullets } from "@/lib/ai/template";
@@ -17,6 +18,10 @@ interface WorkspaceState {
   budgetInr: number;
   serviceLevel: ServiceLevel;
   allowExpedited: boolean;
+  expeditedEtaDays: number;
+  expeditedPremiumPct: number;
+  simIterations: number;
+  voiceLang: VoiceLang;
   shocks: SupplyShock[];
   message: string;
   selectedSkuId: string;
@@ -41,7 +46,8 @@ function buildInitialAudit(preset: PresetScenario): AuditEntry[] {
 function createInitialState(initialSimulation: SimulationSummary): WorkspaceState {
   return {
     activePresetId: INITIAL_PRESET.id, budgetInr: INITIAL_PRESET.budgetInr, serviceLevel: INITIAL_PRESET.serviceLevel,
-    allowExpedited: false, shocks: INITIAL_PRESET.shocks, message: INITIAL_PRESET.sampleMessage,
+    allowExpedited: false, expeditedEtaDays: 3, expeditedPremiumPct: 25, simIterations: 500, voiceLang: "en-IN",
+    shocks: INITIAL_PRESET.shocks, message: INITIAL_PRESET.sampleMessage,
     selectedSkuId: initialSimulation.recommendations[0]?.skuId ?? "SKU-001", activeSkus: SKUS, isCustomCatalog: false,
     csvSummary: null, auditLog: buildInitialAudit(INITIAL_PRESET), source: "preset", fallbackReason: undefined,
     explanationBullets: buildTemplateBullets(initialSimulation), explanationSource: "template", simulation: initialSimulation,
@@ -64,15 +70,17 @@ function downloadPoCsv(recommendations: PoRecommendation[]): void {
   URL.revokeObjectURL(url);
 }
 
-async function fetchSimulation(
-  shocks: SupplyShock[], budgetInr: number, serviceLevel: ServiceLevel,
-  allowExpedited: boolean, customSkus: readonly SkuItem[] | null
-) {
+async function fetchSimulation(st: WorkspaceState) {
   try {
     const res = await fetch("/api/simulate", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ shocks, budgetInr, serviceLevel, allowExpedited, customSkus }),
+      body: JSON.stringify({
+        shocks: st.shocks, budgetInr: st.budgetInr, serviceLevel: st.serviceLevel,
+        allowExpedited: st.allowExpedited, expeditedEtaDays: st.expeditedEtaDays,
+        expeditedPremiumPct: st.expeditedPremiumPct, iterations: st.simIterations,
+        customSkus: st.isCustomCatalog ? st.activeSkus : null,
+      }),
     });
     const data = (await res.json()) as { simulation?: SimulationSummary; explanationBullets?: string[]; error?: string };
     if (!res.ok || !data.simulation) return { ok: false as const, error: data.error ?? "Simulation request failed." };
@@ -82,15 +90,17 @@ async function fetchSimulation(
   }
 }
 
-async function fetchAnalysis(
-  message: string, budgetInr: number, serviceLevel: ServiceLevel,
-  allowExpedited: boolean, customSkus: readonly SkuItem[] | null
-) {
+async function fetchAnalysis(st: WorkspaceState, trimmed: string) {
   try {
     const res = await fetch("/api/analyze", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ message, budgetInr, serviceLevel, allowExpedited, customSkus }),
+      body: JSON.stringify({
+        message: trimmed, budgetInr: st.budgetInr, serviceLevel: st.serviceLevel,
+        allowExpedited: st.allowExpedited, expeditedEtaDays: st.expeditedEtaDays,
+        expeditedPremiumPct: st.expeditedPremiumPct, iterations: st.simIterations,
+        customSkus: st.isCustomCatalog ? st.activeSkus : null,
+      }),
     });
     const data = (await res.json()) as AnalyzeResponse & { error?: string };
     if (!res.ok) return { ok: false as const, error: data.error ?? "Failed to analyze disruption." };
@@ -100,7 +110,7 @@ async function fetchAnalysis(
   }
 }
 
-function readUrlScenario(): Partial<Pick<WorkspaceState, "activePresetId" | "budgetInr" | "serviceLevel" | "allowExpedited" | "shocks" | "message" | "auditLog">> | null {
+function readUrlScenario(): Partial<WorkspaceState> | null {
   if (typeof window === "undefined") return null;
   const params = new URLSearchParams(window.location.search);
   const presetId = params.get("preset");
@@ -117,40 +127,35 @@ function readUrlScenario(): Partial<Pick<WorkspaceState, "activePresetId" | "bud
   };
 }
 
-function writeUrlScenario(activePresetId: string, budgetInr: number, serviceLevel: ServiceLevel, allowExpedited: boolean) {
+function writeUrlScenario(st: WorkspaceState) {
   if (typeof window === "undefined") return;
-  const q = new URLSearchParams({ preset: activePresetId, budget: String(budgetInr), sl: String(serviceLevel), exp: allowExpedited ? "1" : "0" });
+  const q = new URLSearchParams({ preset: st.activePresetId, budget: String(st.budgetInr), sl: String(st.serviceLevel), exp: st.allowExpedited ? "1" : "0" });
   window.history.replaceState(null, "", `?${q.toString()}`);
-}
-
-function importCsvState(
-  text: string,
-  setCsvError: (e: string | null) => void,
-  setSt: React.Dispatch<React.SetStateAction<WorkspaceState>>
-) {
-  const parsed = parseAndValidateSkuCsv(text);
-  if (!parsed.ok) return setCsvError(parsed.error);
-  setCsvError(null);
-  setSt((p) => ({
-    ...p, activeSkus: parsed.skus, isCustomCatalog: true,
-    csvSummary: parsed.summary, selectedSkuId: parsed.skus[0].id,
-  }));
 }
 
 function buildSimpleSetters(
   setSt: React.Dispatch<React.SetStateAction<WorkspaceState>>,
-  setCsvError: (e: string | null) => void
+  setCsvError: (e: string | null) => void,
+  initialSimulation: SimulationSummary
 ) {
   return {
-    importCsvText: (text: string) => importCsvState(text, setCsvError, setSt),
-    resetCatalog: () => {
+    importCsvText: (text: string) => {
+      const parsed = parseAndValidateSkuCsv(text);
+      if (!parsed.ok) return setCsvError(parsed.error);
       setCsvError(null);
-      setSt((p) => ({ ...p, activeSkus: SKUS, isCustomCatalog: false, csvSummary: null, selectedSkuId: "SKU-001" }));
+      setSt((p) => ({ ...p, activeSkus: parsed.skus, isCustomCatalog: true, csvSummary: parsed.summary, selectedSkuId: parsed.skus[0].id }));
     },
+    resetCatalog: () => { setCsvError(null); setSt((p) => ({ ...p, activeSkus: SKUS, isCustomCatalog: false, csvSummary: null, selectedSkuId: "SKU-001" })); },
+    resetAll: () => { setCsvError(null); setSt(createInitialState(initialSimulation)); },
+    loadExample: () => setSt((p) => ({ ...p, message: PRESET_SCENARIOS[0].sampleMessage })),
     setMessage: (message: string) => setSt((p) => ({ ...p, message })),
     setBudgetInr: (budgetInr: number) => setSt((p) => ({ ...p, budgetInr })),
     setServiceLevel: (serviceLevel: ServiceLevel) => setSt((p) => ({ ...p, serviceLevel })),
     toggleExpedited: () => setSt((p) => ({ ...p, allowExpedited: !p.allowExpedited })),
+    setSimIterations: (simIterations: number) => setSt((p) => ({ ...p, simIterations })),
+    setExpeditedEtaDays: (expeditedEtaDays: number) => setSt((p) => ({ ...p, expeditedEtaDays })),
+    setExpeditedPremiumPct: (expeditedPremiumPct: number) => setSt((p) => ({ ...p, expeditedPremiumPct })),
+    setVoiceLang: (voiceLang: VoiceLang) => setSt((p) => ({ ...p, voiceLang })),
     setSelectedSkuId: (selectedSkuId: string) => setSt((p) => ({ ...p, selectedSkuId })),
     removeShock: (idx: number) => setSt((p) => ({ ...p, shocks: p.shocks.filter((_, i) => i !== idx) })),
   };
@@ -167,23 +172,20 @@ export function useStockShield(initialSimulation: SimulationSummary) {
   const mounted = useRef(false);
 
   useEffect(() => {
-    writeUrlScenario(st.activePresetId, st.budgetInr, st.serviceLevel, st.allowExpedited);
-    if (!mounted.current) {
-      mounted.current = true;
-      return;
-    }
+    writeUrlScenario(st);
+    if (!mounted.current) { mounted.current = true; return; }
     const seq = ++syncSeq.current;
     const t = setTimeout(async () => {
       setRecalculating(true);
       setSimError(null);
-      const res = await fetchSimulation(st.shocks, st.budgetInr, st.serviceLevel, st.allowExpedited, st.isCustomCatalog ? st.activeSkus : null);
+      const res = await fetchSimulation(st);
       if (seq !== syncSeq.current) return;
       setRecalculating(false);
       if (!res.ok) return setSimError(res.error);
-      setSt((prev) => ({ ...prev, simulation: res.simulation, explanationBullets: res.explanationBullets, explanationSource: "template", selectedSkuId: res.simulation.recommendations[0]?.skuId ?? prev.selectedSkuId }));
+      setSt((p) => ({ ...p, simulation: res.simulation, explanationBullets: res.explanationBullets, explanationSource: "template", selectedSkuId: res.simulation.recommendations[0]?.skuId ?? p.selectedSkuId }));
     }, 300);
     return () => clearTimeout(t);
-  }, [st.activePresetId, st.shocks, st.budgetInr, st.serviceLevel, st.allowExpedited, st.isCustomCatalog, st.activeSkus]);
+  }, [st.activePresetId, st.shocks, st.budgetInr, st.serviceLevel, st.allowExpedited, st.expeditedEtaDays, st.expeditedPremiumPct, st.simIterations, st.isCustomCatalog, st.activeSkus, st]);
 
   const selectPreset = useCallback((presetId: string) => {
     const found = PRESET_SCENARIOS.find((p) => p.id === presetId);
@@ -197,13 +199,13 @@ export function useStockShield(initialSimulation: SimulationSummary) {
     if (!trimmed) return setError("Please paste a supplier email or disruption note first.");
     setLoading(true);
     setError(null);
-    const result = await fetchAnalysis(trimmed, st.budgetInr, st.serviceLevel, st.allowExpedited, st.isCustomCatalog ? st.activeSkus : null);
+    const result = await fetchAnalysis(st, trimmed);
     setLoading(false);
     if (!result.ok) return setError(result.error);
     syncSeq.current += 1;
     const { data } = result;
     setSt((p) => ({ ...p, activePresetId: "custom", shocks: data.shocks, auditLog: data.auditLog, source: data.source, fallbackReason: data.fallbackReason, simulation: data.simulation, explanationBullets: data.explanationBullets, explanationSource: data.explanationSource, selectedSkuId: data.simulation.recommendations[0]?.skuId ?? p.selectedSkuId }));
-  }, [st.message, st.budgetInr, st.serviceLevel, st.allowExpedited, st.isCustomCatalog, st.activeSkus]);
+  }, [st]);
 
-  return { ...st, loading, recalculating, error, simError, csvError, selectPreset, analyzeMessage, ...buildSimpleSetters(setSt, setCsvError), exportCsv: () => downloadPoCsv(st.simulation.recommendations) };
+  return { ...st, loading, recalculating, error, simError, csvError, selectPreset, analyzeMessage, ...buildSimpleSetters(setSt, setCsvError, initialSimulation), exportCsv: () => downloadPoCsv(st.simulation.recommendations) };
 }

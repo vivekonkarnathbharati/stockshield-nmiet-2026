@@ -57,6 +57,12 @@ describe("/api/analyze, /api/simulate, and fallback parser", () => {
     expect(fallbackShocks[0].evidenceQuote).toContain("12 days");
     expect(fallbackShocks[1].evidenceQuote).toContain("5 days");
 
+    const marathiMsg = "चाकण 12 दिवस उशिरा आणि पुणे मोटर्स 35% जास्त";
+    const mrShocks = parseWithDeterministicFallback(marathiMsg);
+    expect(mrShocks.length).toBeGreaterThanOrEqual(1);
+    expect(mrShocks[0].targetId).toBe("SUP-CHAKAN");
+    expect(mrShocks[0].delayDays).toBe(12);
+
     const req = new Request("http://localhost/api/analyze", {
       method: "POST",
       body: JSON.stringify({ message: msg, budgetInr: 150000, serviceLevel: 95 }),

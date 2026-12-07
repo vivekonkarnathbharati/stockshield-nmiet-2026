@@ -16,15 +16,15 @@ Message:
 `;
 
 const SUPPLIER_PATTERNS: Array<[RegExp, string]> = [
-  [/chakan\s*foundry/i, "SUP-CHAKAN"],
-  [/pcmc/i, "SUP-PCMC"],
-  [/talegaon/i, "SUP-TALEGAON"],
-  [/nhava\s*sheva|customs|import/i, "SUP-IMPORT"],
+  [/chakan\s*foundry|चाकण/i, "SUP-CHAKAN"],
+  [/pcmc|पिंपरी/i, "SUP-PCMC"],
+  [/talegaon|तळेगाव/i, "SUP-TALEGAON"],
+  [/nhava\s*sheva|customs|import|पोर्ट|आयात/i, "SUP-IMPORT"],
 ];
 
 const CUSTOMER_PATTERNS: Array<[RegExp, string]> = [
-  [/pune\s*motors/i, "CUST-PUNE-MOTORS"],
-  [/bajaj/i, "CUST-BAJAJ-TIER1"],
+  [/pune\s*motors|पुणे\s*मोटर्स/i, "CUST-PUNE-MOTORS"],
+  [/bajaj|बजाज/i, "CUST-BAJAJ-TIER1"],
   [/chakan\s*ev/i, "CUST-CHAKAN-EV"],
 ];
 
@@ -38,8 +38,8 @@ function extractJsonObject(raw: string): unknown {
 
 function parseClause(clause: string): SupplyShock[] {
   const out: SupplyShock[] = [];
-  const delayMatch = clause.match(/(\d{1,3})\s*(?:days?|din|d\b)/i);
-  const pctMatch = clause.match(/(\d{1,3})\s*%\s*(?:extra|increase|surge|more|up|boost)?/i);
+  const delayMatch = clause.match(/(\d{1,3})\s*(?:days?|din|d\b|दिवस|दिन)/i);
+  const pctMatch = clause.match(/(\d{1,3})\s*(?:%|टक्के)\s*(?:extra|increase|surge|more|up|boost|जास्त)?/i);
   const delayDays = delayMatch ? Number(delayMatch[1]) : 0;
   const demandMult = pctMatch ? Number((1 + Number(pctMatch[1]) / 100).toFixed(2)) : 1;
 

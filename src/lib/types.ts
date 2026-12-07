@@ -110,10 +110,17 @@ export interface PoRecommendation {
   benefitPerRupee: number;
 }
 
+export interface NormalBaseline {
+  weightedRiskPct: number;
+  atRiskSkuCount: number;
+  expectedLossInr: number;
+}
+
 export interface SimulationSummary {
   budgetInr: number;
   capitalUsedInr: number;
   expeditedEnabled: boolean;
+  baselineNormal?: NormalBaseline;
   weightedRiskBeforePct: number;
   weightedRiskAfterPct: number;
   expectedLossBeforeInr: number;
