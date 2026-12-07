@@ -46,34 +46,42 @@ function buildCandidate(
   iterations: number,
   probBefore: number,
   lossBeforeInr: number
-): CandidatePo | null {
-  const orderQty = Math.max(1, metrics.eoq);
-  const totalCostInr = orderQty * sku.unitCostInr;
-  if (totalCostInr <= 0 || probBefore <= 0) return null;
+): CandidatePo[] {
+  if (probBefore <= 0) return [];
+  const rawTiers = [
+    Math.max(1, Math.round(metrics.effectiveDailyDemand * 7)),
+    Math.max(1, Math.round(metrics.eoq * 0.5)),
+    Math.max(1, metrics.eoq),
+  ];
+  const uniqueTiers = Array.from(new Set(rawTiers));
+  const list: CandidatePo[] = [];
 
-  const afterSim = runMonteCarloWithMatrix({
-    sku,
-    demandMatrix,
-    iterations,
-    effectiveLeadTimeDays: metrics.effectiveLeadTimeDays,
-    extraOrderQty: orderQty,
-  });
-
-  const lossAvoidedInr = Math.max(0, lossBeforeInr - afterSim.expectedLossInr);
-  if (lossAvoidedInr <= 0) return null;
-
-  return {
-    sku,
-    metrics,
-    orderQty,
-    totalCostInr,
-    probBefore,
-    probAfter: afterSim.stockoutProb,
-    lossAfterInr: afterSim.expectedLossInr,
-    lossAvoidedInr,
-    benefitPerRupee: lossAvoidedInr / totalCostInr,
-    bandsAfter: afterSim.bands,
-  };
+  for (const orderQty of uniqueTiers) {
+    const totalCostInr = orderQty * sku.unitCostInr;
+    if (totalCostInr <= 0) continue;
+    const afterSim = runMonteCarloWithMatrix({
+      sku,
+      demandMatrix,
+      iterations,
+      effectiveLeadTimeDays: metrics.effectiveLeadTimeDays,
+      extraOrderQty: orderQty,
+    });
+    const lossAvoidedInr = Math.max(0, lossBeforeInr - afterSim.expectedLossInr);
+    if (lossAvoidedInr <= 0) continue;
+    list.push({
+      sku,
+      metrics,
+      orderQty,
+      totalCostInr,
+      probBefore,
+      probAfter: afterSim.stockoutProb,
+      lossAfterInr: afterSim.expectedLossInr,
+      lossAvoidedInr,
+      benefitPerRupee: lossAvoidedInr / totalCostInr,
+      bandsAfter: afterSim.bands,
+    });
+  }
+  return list;
 }
 
 function simulateSingleSku(
@@ -137,15 +145,16 @@ function evaluateBaseline(
       bandsAfter: beforeSim.bands,
     };
 
-    const cand = buildCandidate(
-      sku,
-      metrics,
-      demandMatrix,
-      iterations,
-      beforeSim.stockoutProb,
-      beforeSim.expectedLossInr
+    candidates.push(
+      ...buildCandidate(
+        sku,
+        metrics,
+        demandMatrix,
+        iterations,
+        beforeSim.stockoutProb,
+        beforeSim.expectedLossInr
+      )
     );
-    if (cand) candidates.push(cand);
   }
 
   return {
@@ -167,9 +176,12 @@ function selectGreedyPos(
   candidates.sort((a, b) => b.benefitPerRupee - a.benefitPerRupee);
   let capitalUsedInr = 0;
   const recommendations: PoRecommendation[] = [];
+  const chosenSkus = new Set<string>();
 
   for (const cand of candidates) {
+    if (chosenSkus.has(cand.sku.id)) continue;
     if (capitalUsedInr + cand.totalCostInr > budgetInr) continue;
+    chosenSkus.add(cand.sku.id);
     capitalUsedInr += cand.totalCostInr;
     skuResults[cand.sku.id] = {
       ...skuResults[cand.sku.id],

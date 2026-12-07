@@ -25,7 +25,7 @@ const RAW_SKUS: RawRow[] = [
   ["SKU-004", "Cylinder Head Dowel Pin", "Fasteners", "SUP-CHAKAN", false, ["CUST-BAJAJ-TIER1"], 35, 0.2, 400, 600000, 380, 35, 4, 12500, 0, 0],
   ["SKU-005", "Casting Brake Housing", "Housings", "SUP-CHAKAN", false, ["CUST-PUNE-MOTORS"], 620, 0.22, 900, 900000, 48, 8, 6, 1150, 300, 14],
   ["SKU-006", "Differential Carrier Case", "Housings", "SUP-CHAKAN", false, ["CUST-PUNE-MOTORS", "CUST-CHAKAN-EV"], 1450, 0.22, 1100, 950000, 26, 5, 7, 880, 0, 0],
-  ["SKU-007", "Chassis Mounting Bracket", "Housings", "SUP-BAJAJ" as SupplierId, false, ["CUST-BAJAJ-TIER1"], 340, 0.2, 650, 400000, 65, 10, 5, 2200, 0, 0].map((v, i) => (i === 3 ? "SUP-CHAKAN" : v)) as RawRow,
+  ["SKU-007", "Chassis Mounting Bracket", "Housings", "SUP-CHAKAN", false, ["CUST-BAJAJ-TIER1"], 340, 0.2, 650, 400000, 65, 10, 5, 2200, 0, 0],
   ["SKU-008", "Gearbox Bell Housing", "Housings", "SUP-CHAKAN", false, ["CUST-PUNE-MOTORS"], 1850, 0.22, 1200, 800000, 20, 4, 6, 680, 120, 15],
   ["SKU-009", "Deep Groove Ball Bearing", "Bearings", "SUP-PCMC", false, ["CUST-PUNE-MOTORS", "CUST-CHAKAN-EV"], 850, 0.2, 800, 700000, 32, 6, 5, 1100, 200, 10],
   ["SKU-010", "Tapered Roller Bearing", "Bearings", "SUP-PCMC", false, ["CUST-PUNE-MOTORS"], 1120, 0.2, 850, 650000, 24, 5, 6, 860, 0, 0],

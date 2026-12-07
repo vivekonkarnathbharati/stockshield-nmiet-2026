@@ -65,7 +65,7 @@ flowchart LR
    - **Safety Stock:** $Z \cdot \sigma_d \cdot \sqrt{L}$ ($Z \in \{1.282, 1.645, 2.326\}$ for `90% / 95% / 99%`)
    - **Reorder Point:** $(\mu_d \cdot L) + SS$
 3. **Seeded CRN Monte Carlo (`monteCarlo.ts`):** Uses `mulberry32` and Common Random Numbers (shared demand matrix per SKU) over a 30-day horizon. With shared draws and identical receipt rules, increasing on-hand stock never raises stockout probability.
-4. **Budget-Capped PO Optimizer (`knapsack.ts`):** Uses a **greedy risk-reduction-per-₹ heuristic** sorting candidate EOQ orders by `expectedLossAvoidedInr / totalCostInr` within the working-capital budget cap.
+4. **Budget-Capped PO Optimizer (`knapsack.ts`):** Uses a **greedy risk-reduction-per-₹ heuristic** evaluating up to 3 candidate PO tiers per SKU (`7-day cover`, `0.5× EOQ`, `1× EOQ`) and selecting at most one PO per SKU sorted by `expectedLossAvoidedInr / totalCostInr` within the working-capital budget cap.
 
 ---
 
