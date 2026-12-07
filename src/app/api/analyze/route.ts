@@ -21,72 +21,47 @@ function getClientIp(req: Request): string {
   return fwd ? fwd.split(",")[0].trim() : "local";
 }
 
-export async function POST(req: Request) {
-  if (!checkRateLimit(getClientIp(req))) {
-    return NextResponse.json(
-      { error: "Rate limit exceeded. Please retry in a moment." },
-      { status: 429, headers: NO_STORE }
-    );
-  }
-
-  const body = await readBoundedJson(req);
-  if (!body.ok) {
-    return NextResponse.json({ error: body.error }, { status: body.status, headers: NO_STORE });
-  }
-
-  const message = typeof body.data.message === "string" ? body.data.message.trim() : "";
-  if (!message) {
-    return NextResponse.json(
-      { error: "Disruption message cannot be empty." },
-      { status: 400, headers: NO_STORE }
-    );
-  }
-
-  if (hasPromptInjection(message)) {
-    return NextResponse.json(
-      { error: "Suspicious instructions detected. Please submit a clean disruption message." },
-      { status: 400, headers: NO_STORE }
-    );
-  }
-
-  const budgetRaw = body.data.budgetInr;
+function extractSimParams(data: Record<string, unknown>) {
+  const budgetRaw = data.budgetInr;
   const budgetInr =
     typeof budgetRaw === "number" && Number.isFinite(budgetRaw)
       ? Math.min(2_000_000, Math.max(0, budgetRaw))
       : 150_000;
-
-  const slRaw = body.data.serviceLevel;
+  const slRaw = data.serviceLevel;
   const serviceLevel: ServiceLevel =
-    typeof slRaw === "number" && VALID_SERVICE_LEVELS.has(slRaw)
-      ? (slRaw as ServiceLevel)
-      : 95;
+    typeof slRaw === "number" && VALID_SERVICE_LEVELS.has(slRaw) ? (slRaw as ServiceLevel) : 95;
+  const allowExpedited = Boolean(data.allowExpedited);
+  const activeSkus = sanitizeCustomSkus(data.customSkus) ?? SKUS;
+  return { budgetInr, serviceLevel, allowExpedited, activeSkus };
+}
 
-  const allowExpedited = Boolean(body.data.allowExpedited);
-  const activeSkus = sanitizeCustomSkus(body.data.customSkus) ?? SKUS;
+export async function POST(req: Request) {
+  if (!checkRateLimit(getClientIp(req))) {
+    return NextResponse.json({ error: "Rate limit exceeded. Please retry in a moment." }, { status: 429, headers: NO_STORE });
+  }
+  const body = await readBoundedJson(req);
+  if (!body.ok) {
+    return NextResponse.json({ error: body.error }, { status: body.status, headers: NO_STORE });
+  }
+  const message = typeof body.data.message === "string" ? body.data.message.trim() : "";
+  if (!message) {
+    return NextResponse.json({ error: "Disruption message cannot be empty." }, { status: 400, headers: NO_STORE });
+  }
+  if (hasPromptInjection(message)) {
+    return NextResponse.json({ error: "Suspicious instructions detected. Please submit a clean disruption message." }, { status: 400, headers: NO_STORE });
+  }
+
+  const { budgetInr, serviceLevel, allowExpedited, activeSkus } = extractSimParams(body.data);
   const parsed = await parseDisruptionMessage(message);
-  const validated = validateProposedShocks(parsed.rawShocks, message);
+  const validated = validateProposedShocks(parsed.rawShocks, message, activeSkus.map((s) => s.id));
+  const simulation = runSimulationAndOptimize({ skus: activeSkus, shocks: validated.shocks, serviceLevel, budgetInr, allowExpedited });
+  const brief = parsed.source === "gemini"
+    ? await generateTradeoffBrief(simulation)
+    : { bullets: buildTemplateBullets(simulation), source: "template" as const };
 
-  const simulation = runSimulationAndOptimize({
-    skus: activeSkus,
-    shocks: validated.shocks,
-    serviceLevel,
-    budgetInr,
-    allowExpedited,
-  });
-
-  const brief =
-    parsed.source === "gemini"
-      ? await generateTradeoffBrief(simulation)
-      : { bullets: buildTemplateBullets(simulation), source: "template" as const };
   const payload: AnalyzeResponse = {
-    shocks: validated.shocks,
-    auditLog: validated.auditLog,
-    source: parsed.source,
-    fallbackReason: parsed.fallbackReason,
-    simulation,
-    explanationBullets: brief.bullets,
-    explanationSource: brief.source,
+    shocks: validated.shocks, auditLog: validated.auditLog, source: parsed.source, fallbackReason: parsed.fallbackReason,
+    simulation, explanationBullets: brief.bullets, explanationSource: brief.source,
   };
-
   return NextResponse.json(payload, { status: 200, headers: NO_STORE });
 }

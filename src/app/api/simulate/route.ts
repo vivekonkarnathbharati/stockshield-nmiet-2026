@@ -44,7 +44,10 @@ export async function POST(req: Request) {
   const allowExpedited = Boolean(body.data.allowExpedited);
   const activeSkus = sanitizeCustomSkus(body.data.customSkus) ?? SKUS;
   const rawShocks = Array.isArray(body.data.shocks) ? body.data.shocks : [];
-  const validated = validateStructuredShocks(rawShocks);
+  const validated = validateStructuredShocks(
+    rawShocks,
+    activeSkus.map((s) => s.id)
+  );
   const simulation = runSimulationAndOptimize({
     skus: activeSkus,
     shocks: validated.shocks,

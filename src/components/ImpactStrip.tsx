@@ -30,7 +30,6 @@ export function ImpactStrip({ simulation }: { simulation: SimulationSummary }) {
   return (
     <section
       aria-label="Scenario Impact Summary"
-      aria-live="polite"
       className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4"
     >
       <KpiCard

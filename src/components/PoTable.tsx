@@ -5,20 +5,25 @@ import type { AbcXyzClass, PoRecommendation } from "@/lib/types";
 interface PoTableProps {
   recommendations: PoRecommendation[];
   abcXyzMap: Record<string, AbcXyzClass>;
+  budgetInr: number;
+  capitalUsedInr: number;
   onSelectSku: (skuId: string) => void;
 }
 
 function PoRow({
+  rank,
   rec,
   cls,
   onSelectSku,
 }: {
+  rank: number;
   rec: PoRecommendation;
   cls: string;
   onSelectSku: (skuId: string) => void;
 }) {
   return (
     <tr className="border-b border-slate-100 hover:bg-indigo-50/50">
+      <td className="py-2 pr-2 font-bold text-slate-500">#{rank}</td>
       <td className="py-2 pr-3">
         <button
           type="button"
@@ -32,20 +37,15 @@ function PoRow({
       <td className="py-2 pr-3">
         {rec.supplierId} ({rec.etaDays}d)
         {rec.isExpedited && (
-          <span className="ml-1.5 rounded bg-indigo-100 px-1.5 py-0.5 text-[10px] font-bold text-[#4f46e5]">
-            EXPEDITED
-          </span>
+          <span className="ml-1.5 rounded bg-indigo-100 px-1.5 py-0.5 text-[10px] font-bold text-[#4f46e5]">EXPEDITED</span>
         )}
       </td>
       <td className="py-2 pr-3 font-medium">{rec.orderQty.toLocaleString("en-IN")}</td>
       <td className="py-2 pr-3">₹{rec.totalCostInr.toLocaleString("en-IN")}</td>
       <td className="py-2 pr-3">
         <div className="flex items-center gap-2">
-          <div className="h-2 w-16 overflow-hidden rounded-full bg-slate-200" aria-hidden="true">
-            <div
-              style={{ width: `${Math.round(rec.stockoutProbAfter * 100)}%` }}
-              className="h-full bg-[#4f46e5]"
-            />
+          <div className="h-2 w-14 overflow-hidden rounded-full bg-slate-200" aria-hidden="true">
+            <div style={{ width: `${Math.round(rec.stockoutProbAfter * 100)}%` }} className="h-full bg-[#4f46e5]" />
           </div>
           <span>
             <span className="text-rose-700">{Math.round(rec.stockoutProbBefore * 100)}%</span> →{" "}
@@ -59,14 +59,25 @@ function PoRow({
   );
 }
 
-export function PoTable({ recommendations, abcXyzMap, onSelectSku }: PoTableProps) {
+export function PoTable({ recommendations, abcXyzMap, budgetInr, capitalUsedInr, onSelectSku }: PoTableProps) {
+  const remaining = Math.max(0, budgetInr - capitalUsedInr);
+  const pctUsed = budgetInr > 0 ? Math.min(100, Math.round((capitalUsedInr / budgetInr) * 100)) : 0;
+
   return (
     <section aria-label="Recommended Purchase Orders" className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
-      <div>
-        <h2 className="text-base font-bold text-slate-900">Budget-Capped Purchase Order Plan</h2>
-        <p className="text-xs text-slate-600">
-          Ranked by SKU-level loss proxy avoided per ₹1 spent (select any component to inspect fan chart)
-        </p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="text-base font-bold text-slate-900">Budget-Capped Purchase Order Plan</h2>
+          <p className="text-xs text-slate-600">
+            Ranked by SKU-level loss proxy avoided per ₹1 spent (select any component to inspect fan chart)
+          </p>
+        </div>
+        <div className="text-right text-xs">
+          <p className="font-semibold text-slate-800">
+            Budget Used: {pctUsed}% · ₹{capitalUsedInr.toLocaleString("en-IN")} allocated ·{" "}
+            <span className="text-emerald-700">₹{remaining.toLocaleString("en-IN")} remaining</span>
+          </p>
+        </div>
       </div>
 
       {recommendations.length === 0 ? (
@@ -78,19 +89,16 @@ export function PoTable({ recommendations, abcXyzMap, onSelectSku }: PoTableProp
           <table className="w-full text-left text-xs text-slate-800">
             <thead className="border-b border-slate-200 text-slate-500">
               <tr>
-                <th className="py-2 pr-3">SKU & Component</th>
-                <th className="py-2 pr-3">Class</th>
-                <th className="py-2 pr-3">Supplier (ETA)</th>
-                <th className="py-2 pr-3">Order Qty</th>
-                <th className="py-2 pr-3">PO Cost</th>
-                <th className="py-2 pr-3">Stockout Risk</th>
-                <th className="py-2 pr-3">Proxy Loss Avoided</th>
+                <th className="py-2 pr-2">Rank</th><th className="py-2 pr-3">SKU & Component</th>
+                <th className="py-2 pr-3">Class</th><th className="py-2 pr-3">Supplier (ETA)</th>
+                <th className="py-2 pr-3">Order Qty</th><th className="py-2 pr-3">PO Cost</th>
+                <th className="py-2 pr-3">Stockout Risk</th><th className="py-2 pr-3">Proxy Loss Avoided</th>
                 <th className="py-2">ROI / ₹1</th>
               </tr>
             </thead>
             <tbody>
-              {recommendations.map((rec) => (
-                <PoRow key={rec.skuId} rec={rec} cls={abcXyzMap[rec.skuId]?.combined ?? "—"} onSelectSku={onSelectSku} />
+              {recommendations.map((rec, idx) => (
+                <PoRow key={rec.skuId} rank={idx + 1} rec={rec} cls={abcXyzMap[rec.skuId]?.combined ?? "—"} onSelectSku={onSelectSku} />
               ))}
             </tbody>
           </table>

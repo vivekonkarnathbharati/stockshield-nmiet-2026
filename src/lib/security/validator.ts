@@ -32,8 +32,12 @@ export function hasPromptInjection(text: string): boolean {
   return INJECTION_PATTERNS.some((pattern) => pattern.test(text));
 }
 
-function isTargetValid(targetType: ShockTargetType, targetId: string): boolean {
-  if (targetType === "sku") return VALID_SKU_IDS.has(targetId);
+function isTargetValid(
+  targetType: ShockTargetType,
+  targetId: string,
+  activeSkuIds: Set<string>
+): boolean {
+  if (targetType === "sku") return activeSkuIds.has(targetId);
   if (targetType === "supplier") return VALID_SUPPLIER_IDS.has(targetId);
   if (targetType === "category") return VALID_CATEGORIES.has(targetId);
   if (targetType === "customer") return VALID_CUSTOMER_IDS.has(targetId);
@@ -76,13 +80,14 @@ function buildBoundsAudit(
 
 function validateSingleShock(
   raw: Record<string, unknown>,
-  normalizedEmail: string | null
+  normalizedEmail: string | null,
+  activeSkuIds: Set<string>
 ): { shock: SupplyShock | null; entries: AuditEntry[] } {
   const targetType = raw.targetType as ShockTargetType;
   const targetId = typeof raw.targetId === "string" ? raw.targetId.trim() : "";
   const quote = typeof raw.evidenceQuote === "string" ? raw.evidenceQuote.trim() : "";
 
-  if (!isTargetValid(targetType, targetId)) {
+  if (!isTargetValid(targetType, targetId, activeSkuIds)) {
     return {
       shock: null,
       entries: [{
@@ -124,7 +129,11 @@ function validateSingleShock(
   };
 }
 
-function runValidationLoop(rawShocks: unknown, normalizedEmail: string | null): ValidationResult {
+function runValidationLoop(
+  rawShocks: unknown,
+  normalizedEmail: string | null,
+  customSkuIds?: readonly string[]
+): ValidationResult {
   if (!Array.isArray(rawShocks)) {
     return {
       shocks: [],
@@ -132,6 +141,7 @@ function runValidationLoop(rawShocks: unknown, normalizedEmail: string | null): 
       rejectedCount: 1,
     };
   }
+  const activeSkuIds = customSkuIds?.length ? new Set(customSkuIds) : VALID_SKU_IDS;
   const shocks: SupplyShock[] = [];
   const auditLog: AuditEntry[] = [];
   let rejectedCount = 0;
@@ -142,7 +152,11 @@ function runValidationLoop(rawShocks: unknown, normalizedEmail: string | null): 
       auditLog.push({ target: "item", proposed: String(item), status: "rejected", reason: "Shock entry must be an object." });
       continue;
     }
-    const { shock, entries } = validateSingleShock(item as Record<string, unknown>, normalizedEmail);
+    const { shock, entries } = validateSingleShock(
+      item as Record<string, unknown>,
+      normalizedEmail,
+      activeSkuIds
+    );
     auditLog.push(...entries);
     if (shock) shocks.push(shock);
     else rejectedCount += 1;
@@ -161,11 +175,18 @@ function runValidationLoop(rawShocks: unknown, normalizedEmail: string | null): 
 }
 
 /** Validates AI-proposed shocks against known entities, bounds, and source message. */
-export function validateProposedShocks(rawShocks: unknown, originalMessage: string): ValidationResult {
-  return runValidationLoop(rawShocks, normalizeForQuote(originalMessage));
+export function validateProposedShocks(
+  rawShocks: unknown,
+  originalMessage: string,
+  customSkuIds?: readonly string[]
+): ValidationResult {
+  return runValidationLoop(rawShocks, normalizeForQuote(originalMessage), customSkuIds);
 }
 
 /** Validates structured simulation parameters directly (no email quote claim). */
-export function validateStructuredShocks(rawShocks: unknown): ValidationResult {
-  return runValidationLoop(rawShocks, null);
+export function validateStructuredShocks(
+  rawShocks: unknown,
+  customSkuIds?: readonly string[]
+): ValidationResult {
+  return runValidationLoop(rawShocks, null, customSkuIds);
 }

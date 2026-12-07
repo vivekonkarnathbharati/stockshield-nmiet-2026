@@ -17,13 +17,14 @@ describe("StockShieldWorkspace UI & Accessibility", () => {
     render(<StockShieldWorkspace initialSimulation={INITIAL_SIM} />);
 
     expect(screen.getByRole("main")).toBeInTheDocument();
-    expect(screen.getByLabelText(/Scenario Impact Summary/i)).toHaveAttribute("aria-live", "polite");
+    expect(screen.getByRole("tabpanel")).toBeInTheDocument();
     expect(screen.getByLabelText(/Supplier Email or WhatsApp Disruption Note/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/Working Capital PO Budget/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/Inspect SKU/i)).toBeInTheDocument();
     expect(screen.getByRole("table", { name: /Fan chart percentile summary/i })).toBeInTheDocument();
     expect(screen.getAllByText(/Evidence:/i).length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText(/500 seeded CRN runs/i)).toBeInTheDocument();
+    expect(screen.getByText(/Recommended Action:/i)).toBeInTheDocument();
 
     if (INITIAL_SIM.recommendations[0]) {
       const poBtn = screen.getByRole("button", {

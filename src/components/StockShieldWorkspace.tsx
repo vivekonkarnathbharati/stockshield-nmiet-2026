@@ -23,6 +23,7 @@ const TABS: Array<{ id: WorkspaceTab; label: string }> = [
 function SimulatorTabView({ s }: { s: ReturnType<typeof useStockShield> }) {
   const skuResult = s.simulation.skuResults[s.selectedSkuId] ?? Object.values(s.simulation.skuResults)[0];
   const skuMetrics = s.simulation.metricsMap[s.selectedSkuId] ?? Object.values(s.simulation.metricsMap)[0];
+  const selectedRec = s.simulation.recommendations.find((r) => r.skuId === s.selectedSkuId);
 
   return (
     <>
@@ -50,6 +51,7 @@ function SimulatorTabView({ s }: { s: ReturnType<typeof useStockShield> }) {
               onSelectSku={s.setSelectedSkuId}
               skuResult={skuResult}
               metrics={skuMetrics}
+              recommendation={selectedRec}
             />
           )}
         </div>
@@ -60,10 +62,40 @@ function SimulatorTabView({ s }: { s: ReturnType<typeof useStockShield> }) {
           explanationBullets={s.explanationBullets}
           explanationSource={s.explanationSource}
           simulationIterations={s.simulation.simulationIterations}
+          topRecommendation={s.simulation.recommendations[0]}
         />
       </div>
-      <PoTable recommendations={s.simulation.recommendations} abcXyzMap={s.simulation.abcXyzMap} onSelectSku={s.setSelectedSkuId} />
+      <PoTable
+        recommendations={s.simulation.recommendations}
+        abcXyzMap={s.simulation.abcXyzMap}
+        budgetInr={s.simulation.budgetInr}
+        capitalUsedInr={s.simulation.capitalUsedInr}
+        onSelectSku={s.setSelectedSkuId}
+      />
     </>
+  );
+}
+
+function WorkspaceTabBar({ activeTab, onSelect }: { activeTab: WorkspaceTab; onSelect: (t: WorkspaceTab) => void }) {
+  return (
+    <div aria-label="Workspace Views" className="flex flex-wrap gap-2 border-b border-slate-200 pb-2" role="tablist">
+      {TABS.map((tab) => (
+        <button
+          key={tab.id}
+          id={`tab-${tab.id}`}
+          type="button"
+          role="tab"
+          aria-selected={activeTab === tab.id}
+          aria-controls={`panel-${tab.id}`}
+          onClick={() => onSelect(tab.id)}
+          className={`min-h-[38px] rounded-lg px-3.5 py-2 text-xs font-semibold transition ${
+            activeTab === tab.id ? "bg-[#4f46e5] text-white" : "border border-slate-300 bg-white text-slate-700 hover:border-[#4f46e5]"
+          }`}
+        >
+          {tab.label}
+        </button>
+      ))}
+    </div>
   );
 }
 
@@ -77,47 +109,30 @@ export function StockShieldWorkspace({ initialSimulation }: { initialSimulation:
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900">
-      <HeaderBar
-        activePresetId={s.activePresetId}
-        onSelectPreset={s.selectPreset}
-        onExportCsv={s.exportCsv}
-        hasRecommendations={s.simulation.recommendations.length > 0}
-      />
-      <main id="main-content" className="mx-auto flex max-w-7xl flex-col gap-5 px-4 py-5 sm:px-6">
+    <div className="flex min-h-screen flex-col bg-slate-50 text-slate-900">
+      <HeaderBar activePresetId={s.activePresetId} onSelectPreset={s.selectPreset} onExportCsv={s.exportCsv} hasRecommendations={s.simulation.recommendations.length > 0} />
+      <main id="main-content" className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-5 px-4 py-5 sm:px-6">
+        <div className="sr-only" aria-live="polite">
+          {s.recalculating ? "Recalculating simulation..." : `Simulation ready: weighted risk ${s.simulation.weightedRiskAfterPct}%`}
+        </div>
+        {s.simError && <p role="alert" className="rounded-lg border border-rose-300 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-800">{s.simError} (showing previous result)</p>}
+        {s.recalculating && <p className="text-xs font-semibold text-[#4f46e5]">Recalculating 500-run simulation...</p>}
         <ImpactStrip simulation={s.simulation} />
-        <nav aria-label="Workspace Views" className="flex flex-wrap gap-2 border-b border-slate-200 pb-2" role="tablist">
-          {TABS.map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              role="tab"
-              aria-selected={activeTab === tab.id}
-              onClick={() => setActiveTab(tab.id)}
-              className={`rounded-lg px-3.5 py-2 text-xs font-semibold transition ${
-                activeTab === tab.id
-                  ? "bg-[#4f46e5] text-white"
-                  : "border border-slate-300 bg-white text-slate-700 hover:border-[#4f46e5]"
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
-        </nav>
-        {activeTab === "simulator" && <SimulatorTabView s={s} />}
-        {activeTab === "matrix" && <PortfolioMatrixTab skus={s.activeSkus} simulation={s.simulation} onInspectSku={handleInspectSku} />}
-        {activeTab === "catalog" && (
-          <SkuCatalogTab
-            skus={s.activeSkus}
-            isCustomCatalog={s.isCustomCatalog}
-            csvError={s.csvError}
-            onImportCsvText={s.importCsvText}
-            onResetCatalog={s.resetCatalog}
-            simulation={s.simulation}
-            onInspectSku={handleInspectSku}
-          />
-        )}
+        <WorkspaceTabBar activeTab={activeTab} onSelect={setActiveTab} />
+        <div id={`panel-${activeTab}`} role="tabpanel" aria-labelledby={`tab-${activeTab}`}>
+          {activeTab === "simulator" && <SimulatorTabView s={s} />}
+          {activeTab === "matrix" && <PortfolioMatrixTab skus={s.activeSkus} simulation={s.simulation} onInspectSku={handleInspectSku} />}
+          {activeTab === "catalog" && (
+            <SkuCatalogTab
+              skus={s.activeSkus} isCustomCatalog={s.isCustomCatalog} csvError={s.csvError} csvSummary={s.csvSummary}
+              onImportCsvText={s.importCsvText} onResetCatalog={s.resetCatalog} simulation={s.simulation} onInspectSku={handleInspectSku}
+            />
+          )}
+        </div>
       </main>
+      <footer className="border-t border-slate-200 bg-white px-4 py-3 text-center text-xs text-slate-500">
+        StockShield Demo · Synthetic manufacturing data · Simulation-based estimates · No purchase orders are executed
+      </footer>
     </div>
   );
 }
