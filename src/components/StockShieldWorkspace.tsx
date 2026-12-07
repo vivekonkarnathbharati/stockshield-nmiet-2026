@@ -9,8 +9,10 @@ import { ImpactStrip } from "@/components/ImpactStrip";
 import { PortfolioMatrixTab } from "@/components/PortfolioMatrixTab";
 import { PoTable } from "@/components/PoTable";
 import { SettingsModal } from "@/components/SettingsModal";
+import { Sidebar } from "@/components/Sidebar";
 import { SkuCatalogTab } from "@/components/SkuCatalogTab";
 import { ThreeStageStrip } from "@/components/ThreeStageStrip";
+import { PRESET_SCENARIOS } from "@/data/presets";
 import { useStockShield } from "@/hooks/useStockShield";
 import type { SimulationSummary } from "@/lib/types";
 
@@ -28,18 +30,15 @@ function SimulatorTabView({ s }: { s: ReturnType<typeof useStockShield> }) {
   const selectedRec = s.simulation.recommendations.find((r) => r.skuId === s.selectedSkuId);
 
   return (
-    <>
+    <div className="flex flex-col gap-5">
       <ThreeStageStrip simulation={s.simulation} />
       <DisruptionPanel
         message={s.message} onMessageChange={s.setMessage} onAnalyze={s.analyzeMessage} onLoadExample={s.loadExample}
-        loading={s.loading} error={s.error} budgetInr={s.budgetInr} onBudgetChange={s.setBudgetInr}
-        serviceLevel={s.serviceLevel} onServiceLevelChange={s.setServiceLevel}
-        allowExpedited={s.allowExpedited} onToggleExpedited={s.toggleExpedited}
-        expeditedEtaDays={s.expeditedEtaDays} expeditedPremiumPct={s.expeditedPremiumPct}
-        voiceLang={s.voiceLang} onVoiceLangChange={s.setVoiceLang} shocks={s.shocks} onRemoveShock={s.removeShock}
+        loading={s.loading} error={s.error} voiceLang={s.voiceLang} onVoiceLangChange={s.setVoiceLang}
+        shocks={s.shocks} onRemoveShock={s.removeShock}
       />
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
-        <div className="lg:col-span-2">
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-3">
+        <div className="xl:col-span-2">
           {skuResult && skuMetrics && (
             <FanChart skus={s.activeSkus} selectedSkuId={s.selectedSkuId} onSelectSku={s.setSelectedSkuId} skuResult={skuResult} metrics={skuMetrics} recommendation={selectedRec} />
           )}
@@ -55,7 +54,7 @@ function SimulatorTabView({ s }: { s: ReturnType<typeof useStockShield> }) {
         abcXyzMap={s.simulation.abcXyzMap} budgetInr={s.simulation.budgetInr}
         capitalUsedInr={s.simulation.capitalUsedInr} onSelectSku={s.setSelectedSkuId}
       />
-    </>
+    </div>
   );
 }
 
@@ -81,6 +80,8 @@ export function StockShieldWorkspace({ initialSimulation }: { initialSimulation:
   const s = useStockShield(initialSimulation);
   const [activeTab, setActiveTab] = useState<WorkspaceTab>("simulator");
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const activePresetLabel = PRESET_SCENARIOS.find((p) => p.id === s.activePresetId)?.label ?? "Custom Disruption";
 
   const handleInspectSku = (skuId: string) => {
     s.setSelectedSkuId(skuId);
@@ -88,31 +89,40 @@ export function StockShieldWorkspace({ initialSimulation }: { initialSimulation:
   };
 
   return (
-    <div className="flex min-h-screen flex-col bg-slate-50 text-slate-900">
+    <div className="flex min-h-screen w-full flex-col bg-slate-50 text-slate-900">
       <HeaderBar
-        activePresetId={s.activePresetId} onSelectPreset={s.selectPreset}
-        onExportCsv={s.exportCsv} onOpenSettings={() => setSettingsOpen(true)}
-        hasRecommendations={s.simulation.recommendations.length > 0}
+        sidebarOpen={sidebarOpen} onToggleSidebar={() => setSidebarOpen((p) => !p)}
+        recalculating={s.recalculating} simIterations={s.simIterations} activePresetLabel={activePresetLabel}
       />
-      <main id="main-content" className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-5 px-4 py-5 sm:px-6">
-        <div className="sr-only" aria-live="polite">
-          {s.recalculating ? "Recalculating simulation..." : `Simulation ready: weighted risk ${s.simulation.weightedRiskAfterPct}%`}
-        </div>
-        {s.simError && <p role="alert" className="rounded-lg border border-rose-300 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-800">{s.simError} (showing previous result)</p>}
-        {s.recalculating && <p className="text-xs font-semibold text-[#4f46e5]">Recalculating {s.simIterations}-run simulation...</p>}
-        <ImpactStrip simulation={s.simulation} />
-        <WorkspaceTabBar activeTab={activeTab} onSelect={setActiveTab} />
-        <div id={`panel-${activeTab}`} role="tabpanel" aria-labelledby={`tab-${activeTab}`}>
-          {activeTab === "simulator" && <SimulatorTabView s={s} />}
-          {activeTab === "matrix" && <PortfolioMatrixTab skus={s.activeSkus} simulation={s.simulation} onInspectSku={handleInspectSku} />}
-          {activeTab === "catalog" && (
-            <SkuCatalogTab
-              skus={s.activeSkus} isCustomCatalog={s.isCustomCatalog} csvError={s.csvError} csvSummary={s.csvSummary}
-              onImportCsvText={s.importCsvText} onResetCatalog={s.resetCatalog} simulation={s.simulation} onInspectSku={handleInspectSku}
-            />
-          )}
-        </div>
-      </main>
+      <div className="flex w-full flex-1 flex-col lg:flex-row">
+        <Sidebar
+          open={sidebarOpen} activePresetId={s.activePresetId} onSelectPreset={s.selectPreset}
+          budgetInr={s.budgetInr} onBudgetChange={s.setBudgetInr}
+          serviceLevel={s.serviceLevel} onServiceLevelChange={s.setServiceLevel}
+          allowExpedited={s.allowExpedited} onToggleExpedited={s.toggleExpedited}
+          expeditedEtaDays={s.expeditedEtaDays} expeditedPremiumPct={s.expeditedPremiumPct}
+          onExportCsv={s.exportCsv} hasRecommendations={s.simulation.recommendations.length > 0}
+          onOpenSettings={() => setSettingsOpen(true)} onResetAll={s.resetAll}
+        />
+        <main id="main-content" className="flex min-w-0 flex-1 flex-col gap-5 p-4 sm:p-6">
+          <div className="sr-only" aria-live="polite">
+            {s.recalculating ? "Recalculating simulation..." : `Simulation ready: weighted risk ${s.simulation.weightedRiskAfterPct}%`}
+          </div>
+          {s.simError && <p role="alert" className="rounded-lg border border-rose-300 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-800">{s.simError} (showing previous result)</p>}
+          <ImpactStrip simulation={s.simulation} />
+          <WorkspaceTabBar activeTab={activeTab} onSelect={setActiveTab} />
+          <div id={`panel-${activeTab}`} role="tabpanel" aria-labelledby={`tab-${activeTab}`}>
+            {activeTab === "simulator" && <SimulatorTabView s={s} />}
+            {activeTab === "matrix" && <PortfolioMatrixTab skus={s.activeSkus} simulation={s.simulation} onInspectSku={handleInspectSku} />}
+            {activeTab === "catalog" && (
+              <SkuCatalogTab
+                skus={s.activeSkus} isCustomCatalog={s.isCustomCatalog} csvError={s.csvError} csvSummary={s.csvSummary}
+                onImportCsvText={s.importCsvText} onResetCatalog={s.resetCatalog} simulation={s.simulation} onInspectSku={handleInspectSku}
+              />
+            )}
+          </div>
+        </main>
+      </div>
       <SettingsModal
         open={settingsOpen} onClose={() => setSettingsOpen(false)}
         simIterations={s.simIterations} onSimIterationsChange={s.setSimIterations}

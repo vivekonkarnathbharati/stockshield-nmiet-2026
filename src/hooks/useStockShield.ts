@@ -170,22 +170,29 @@ export function useStockShield(initialSimulation: SimulationSummary) {
   const [csvError, setCsvError] = useState<string | null>(null);
   const syncSeq = useRef(0);
   const mounted = useRef(false);
+  const stRef = useRef(st);
+  useEffect(() => {
+    stRef.current = st;
+  });
 
   useEffect(() => {
-    writeUrlScenario(st);
+    writeUrlScenario(stRef.current);
+  }, [st.activePresetId, st.budgetInr, st.serviceLevel, st.allowExpedited]);
+
+  useEffect(() => {
     if (!mounted.current) { mounted.current = true; return; }
     const seq = ++syncSeq.current;
     const t = setTimeout(async () => {
       setRecalculating(true);
       setSimError(null);
-      const res = await fetchSimulation(st);
+      const res = await fetchSimulation(stRef.current);
       if (seq !== syncSeq.current) return;
       setRecalculating(false);
       if (!res.ok) return setSimError(res.error);
       setSt((p) => ({ ...p, simulation: res.simulation, explanationBullets: res.explanationBullets, explanationSource: "template", selectedSkuId: res.simulation.recommendations[0]?.skuId ?? p.selectedSkuId }));
     }, 300);
     return () => clearTimeout(t);
-  }, [st.activePresetId, st.shocks, st.budgetInr, st.serviceLevel, st.allowExpedited, st.expeditedEtaDays, st.expeditedPremiumPct, st.simIterations, st.isCustomCatalog, st.activeSkus, st]);
+  }, [st.shocks, st.budgetInr, st.serviceLevel, st.allowExpedited, st.expeditedEtaDays, st.expeditedPremiumPct, st.simIterations, st.isCustomCatalog, st.activeSkus]);
 
   const selectPreset = useCallback((presetId: string) => {
     const found = PRESET_SCENARIOS.find((p) => p.id === presetId);
