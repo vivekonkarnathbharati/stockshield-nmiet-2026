@@ -1,0 +1,125 @@
+# StockShield — Disruption-First Procurement Decision Layer
+
+**Track:** Campus & Industries: Building Smarter Ecosystems (**Industries** Vertical)  
+**Hackathon:** PromptWars x ABC NMIET 2026  
+**Live Application:** `<DEPLOYED_URL_HERE>`  
+**Public Repository:** `<GITHUB_REPO_URL_HERE>`
+
+---
+
+## 1. Chosen Vertical & Problem Identified
+
+- **Chosen Vertical:** **Industries** (Supply Chain, Inventory Optimization, Predictive Analytics & Intelligent Decision-Making)
+- **Target Audience:** Procurement and operations managers at small and medium automotive-component manufacturers (e.g., Pune / Chakan / Talegaon industrial belt) who still rely on spreadsheets and WhatsApp/email supplier updates.
+- **Problem Identified:** When a supplier announces a sudden shipment delay while an OEM customer increases orders and working capital is capped, static inventory sheets cannot answer:
+  1. Which parts face the highest probability of running out over the next 30 days?
+  2. Which low-cost bottleneck part (e.g., a ₹40 Brake Caliper Bolt) could halt a ₹10,00,000/day assembly line?
+  3. Which exact Purchase Orders maximize line-stop risk reduction within a fixed ₹ budget?
+
+---
+
+## 2. Proposed Solution
+
+**StockShield** is a lightweight, **disruption-first procurement decision layer** designed to complement existing spreadsheets and ERPs (like Tally or Excel) rather than replace them.
+
+Using an **"AI Proposes, App Decides"** architecture:
+1. **Unstructured Input → Structured Shocks:** Gemini (`gemini-3.5-flash-lite`) parses supplier emails or Hinglish WhatsApp notes into a capped array of structured shocks with verbatim evidence quotes.
+2. **Deterministic Guardrails:** A TypeScript validator verifies entity IDs (`O(1)` `Set`), clamps numerical bounds, checks normalized evidence quotes against the source message, blocks prompt injections, and logs every decision in a transparent **Audit Panel** (with a deterministic regex fallback if Gemini is unavailable).
+3. **Probabilistic Simulation & Optimization:** A pure TypeScript engine computes ABC-XYZ classification, EOQ, Safety Stock, Reorder Points, seeded Common-Random-Numbers (CRN) 30-day Monte Carlo stockout trajectories, and a budget-capped Purchase Order plan.
+
+---
+
+## 3. Problem Statement Alignment Matrix
+
+| Hackathon Requirement | Implemented Behavior | Source File(s) |
+| :--- | :--- | :--- |
+| **Industries Vertical Alignment** | 32-SKU Pune auto-parts MSME catalog with supplier/customer links & line-stop criticality | `src/data/skus.ts`, `src/data/presets.ts` |
+| **Working Functionality & Dynamic Interactions** | 4 Judge Mode presets, live budget slider, service-level selector, SKU fan-chart inspector, CSV export | `src/components/*`, `src/hooks/useStockShield.ts` |
+| **Intelligent Logical Decision-Making** | ABC-XYZ matrix, EOQ, Safety Stock, ROP, seeded CRN Monte Carlo, greedy PO optimizer | `src/lib/engine/*.ts` |
+| **AI Where It Adds Genuine Value** | Gemini shock extraction + isolated executive trade-off brief with deterministic fallbacks | `src/lib/ai/*.ts`, `src/app/api/analyze/route.ts` |
+| **Security & Responsible Implementation** | Server-only API key, `20 KB` body cap (`413`), IP rate limiter, validator & quote verification | `src/lib/security/*.ts`, `next.config.ts` |
+| **Code Quality & Testing** | ESLint enforced (`complexity <= 15`, `max-lines <= 250`), 19 Vitest/RTL tests + live smoke script | `eslint.config.mjs`, `src/__tests__/*`, `scripts/smoke.ts` |
+
+---
+
+## 4. Approach, Logic & Working Methodology
+
+```mermaid
+flowchart LR
+  U[User / Manager] -->|Preset or Email| UI[StockShield Dashboard]
+  UI -->|POST /api/analyze| SEC[Body Cap 20KB + Rate Limit]
+  SEC --> AI[Gemini Shock Parser + Regex Fallback]
+  AI -->|Unverified Shocks| VAL[Deterministic Validator + Quote Check]
+  VAL -->|Audit Log| UI
+  VAL -->|Validated Shocks| ENG[Inventory Engine: ABC-XYZ + EOQ + SS + ROP]
+  ENG --> MC[Seeded CRN 30-Day Monte Carlo]
+  MC --> OPT[Greedy Budget-Capped PO Optimizer]
+  OPT --> EXP[Isolated Trade-Off Explainer + Template Fallback]
+  EXP --> UI
+```
+
+### Mathematical & Algorithmic Methodology
+1. **ABC-XYZ Classification (`abcXyz.ts`):** Precomputed from annual consumption value (`A`: top 70%, `B`: 70–90%, `C`: bottom 10%) and demand coefficient of variation (`X < 0.15`, `Y <= 0.30`, `Z > 0.30`).
+2. **Inventory Formulas (`inventoryMath.ts`):**
+   - **EOQ:** $\sqrt{\frac{2DS}{H}}$ where $H = \text{unitCost} \times \text{holdingCostPct}$
+   - **Safety Stock:** $Z \cdot \sigma_d \cdot \sqrt{L}$ ($Z \in \{1.282, 1.645, 2.326\}$ for `90% / 95% / 99%`)
+   - **Reorder Point:** $(\mu_d \cdot L) + SS$
+3. **Seeded CRN Monte Carlo (`monteCarlo.ts`):** Uses `mulberry32` and Common Random Numbers (shared demand matrix per SKU) over a 30-day horizon. With shared draws and identical receipt rules, increasing on-hand stock never raises stockout probability.
+4. **Budget-Capped PO Optimizer (`knapsack.ts`):** Uses a **greedy risk-reduction-per-₹ heuristic** sorting candidate EOQ orders by `expectedLossAvoidedInr / totalCostInr` within the working-capital budget cap.
+
+---
+
+## 5. Technology Stack & Directory Structure
+
+- **Stack:** Next.js 16 (App Router, `output: "standalone"`), React 19, TypeScript, Tailwind CSS, `@google/genai`, Vitest, React Testing Library, Docker / Cloud Run.
+
+```text
+src/
+├── app/
+│   ├── api/{health,simulate,analyze}/route.ts
+│   ├── globals.css
+│   ├── layout.tsx
+│   └── page.tsx
+├── components/
+│   ├── AuditPanel.tsx
+│   ├── DisruptionPanel.tsx
+│   ├── FanChart.tsx
+│   ├── HeaderBar.tsx
+│   ├── ImpactStrip.tsx
+│   ├── PoTable.tsx
+│   └── StockShieldWorkspace.tsx
+├── data/{presets.ts,skus.ts}
+├── hooks/useStockShield.ts
+├── lib/
+│   ├── ai/{client.ts,explainer.ts,parser.ts}
+│   ├── engine/{abcXyz.ts,inventoryMath.ts,knapsack.ts,monteCarlo.ts}
+│   ├── security/{bodyLimit.ts,rateLimit.ts,validator.ts}
+│   └── types.ts
+└── __tests__/*.test.{ts,tsx}
+```
+
+---
+
+## 6. Setup & Verification Commands
+
+```bash
+cp .env.example .env.local
+# Set GEMINI_API_KEY in .env.local
+npm ci
+npm run typecheck && npm run lint && npm test && npm run build
+```
+
+Live E2E smoke verification:
+```bash
+SMOKE_URL=https://YOUR-DEPLOYED-URL npm run smoke
+```
+
+---
+
+## 7. Assumptions & Known Limitations
+
+- **Synthetic Catalog & Estimates:** All 32 SKUs and ₹ figures are synthetic demonstration data. Displayed savings are conditional simulation outputs, not guaranteed real-world savings.
+- **Demand & Lead-Time Simplifications:** Daily demand uses a non-negative normal approximation; post-shock lead time is deterministic. Production deployment requires historical ERP calibration.
+- **Cycle Service Level vs. 30-Day Stockout Probability:** The Z-score targets cycle service level, whereas the Monte Carlo simulation reports 30-day horizon stockout probability.
+- **Greedy Optimizer Heuristic:** Candidate POs are selected greedily by benefit-to-cost ratio (`expectedLossAvoidedInr / totalCostInr`), which is fast and transparent but not guaranteed globally optimal like exact dynamic programming.
+- **Single-Supplier & Rate-Limit Scope:** Each SKU currently maps to one primary supplier; in-memory IP rate limiting (`60 req/min`) is per server instance.
