@@ -96,7 +96,7 @@ export async function parseDisruptionMessage(message: string): Promise<{
   source: "gemini" | "fallback";
   fallbackReason?: string;
 }> {
-  const aiResult = await callGeminiWithTimeout(`${EXTRACTION_PROMPT}${message}`);
+  const aiResult = await callGeminiWithTimeout(`${EXTRACTION_PROMPT}${message}`, 8000, true);
   if (!aiResult.ok) {
     return {
       rawShocks: parseWithDeterministicFallback(message),

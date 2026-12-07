@@ -21,7 +21,8 @@ export type GeminiCallResult =
  */
 export async function callGeminiWithTimeout(
   prompt: string,
-  timeoutMs: number = 6500
+  timeoutMs: number = 8000,
+  jsonMode: boolean = false
 ): Promise<GeminiCallResult> {
   const client = getClient();
   if (!client) {
@@ -37,7 +38,11 @@ export async function callGeminiWithTimeout(
     });
 
     const response = await Promise.race([
-      client.models.generateContent({ model, contents: prompt }),
+      client.models.generateContent({
+        model,
+        contents: prompt,
+        ...(jsonMode ? { config: { responseMimeType: "application/json" } } : {}),
+      }),
       timeoutPromise,
     ]);
 

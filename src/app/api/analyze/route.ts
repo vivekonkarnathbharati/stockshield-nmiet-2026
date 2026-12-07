@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { SKUS } from "@/data/skus";
 import { generateTradeoffBrief } from "@/lib/ai/explainer";
+import { buildTemplateBullets } from "@/lib/ai/template";
 import { parseDisruptionMessage } from "@/lib/ai/parser";
 import { sanitizeCustomSkus } from "@/lib/engine/csvImport";
 import { runSimulationAndOptimize } from "@/lib/engine/knapsack";
@@ -73,7 +74,10 @@ export async function POST(req: Request) {
     allowExpedited,
   });
 
-  const brief = await generateTradeoffBrief(simulation);
+  const brief =
+    parsed.source === "gemini"
+      ? await generateTradeoffBrief(simulation)
+      : { bullets: buildTemplateBullets(simulation), source: "template" as const };
   const payload: AnalyzeResponse = {
     shocks: validated.shocks,
     auditLog: validated.auditLog,
