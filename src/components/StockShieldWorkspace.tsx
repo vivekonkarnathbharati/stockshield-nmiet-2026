@@ -9,6 +9,7 @@ import { ImpactStrip } from "@/components/ImpactStrip";
 import { PortfolioMatrixTab } from "@/components/PortfolioMatrixTab";
 import { PoTable } from "@/components/PoTable";
 import { SettingsModal, type ThemeMode } from "@/components/SettingsModal";
+import { ShareModal } from "@/components/ShareModal";
 import { Sidebar } from "@/components/Sidebar";
 import { SkuCatalogTab } from "@/components/SkuCatalogTab";
 import { ThreeStageStrip } from "@/components/ThreeStageStrip";
@@ -80,19 +81,49 @@ function useThemeMode() {
   const [theme, setTheme] = useState<ThemeMode>("dark");
   useEffect(() => {
     const saved = typeof window !== "undefined" ? window.localStorage.getItem("stockshield-theme") : null;
-    if (saved === "light" || saved === "dark") queueMicrotask(() => setTheme(saved));
+    const initial: ThemeMode = saved === "light" ? "light" : "dark";
+    if (typeof document !== "undefined") document.documentElement.classList.toggle("theme-dark", initial === "dark");
+    if (initial === "light") queueMicrotask(() => setTheme("light"));
   }, []);
   const onThemeChange = (next: ThemeMode) => {
     setTheme(next);
     if (typeof window !== "undefined") window.localStorage.setItem("stockshield-theme", next);
+    if (typeof document !== "undefined") document.documentElement.classList.toggle("theme-dark", next === "dark");
   };
   return { theme, onThemeChange };
+}
+
+function WorkspaceModals(props: {
+  s: ReturnType<typeof useStockShield>;
+  settingsOpen: boolean;
+  onCloseSettings: () => void;
+  shareOpen: boolean;
+  onCloseShare: () => void;
+  theme: ThemeMode;
+  onThemeChange: (t: ThemeMode) => void;
+  activePresetLabel: string;
+}) {
+  const { s } = props;
+  return (
+    <>
+      <SettingsModal
+        open={props.settingsOpen} onClose={props.onCloseSettings}
+        theme={props.theme} onThemeChange={props.onThemeChange}
+        simIterations={s.simIterations} onSimIterationsChange={s.setSimIterations}
+        expeditedEtaDays={s.expeditedEtaDays} onExpeditedEtaChange={s.setExpeditedEtaDays}
+        expeditedPremiumPct={s.expeditedPremiumPct} onExpeditedPremiumChange={s.setExpeditedPremiumPct}
+        voiceLang={s.voiceLang} onVoiceLangChange={s.setVoiceLang} onResetAll={s.resetAll}
+      />
+      <ShareModal open={props.shareOpen} onClose={props.onCloseShare} scenarioLabel={props.activePresetLabel} />
+    </>
+  );
 }
 
 export function StockShieldWorkspace({ initialSimulation }: { initialSimulation: SimulationSummary }) {
   const s = useStockShield(initialSimulation);
   const [activeTab, setActiveTab] = useState<WorkspaceTab>("simulator");
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const { theme, onThemeChange } = useThemeMode();
   const activePresetLabel = PRESET_SCENARIOS.find((p) => p.id === s.activePresetId)?.label ?? "Custom Disruption";
@@ -116,7 +147,7 @@ export function StockShieldWorkspace({ initialSimulation }: { initialSimulation:
           allowExpedited={s.allowExpedited} onToggleExpedited={s.toggleExpedited}
           expeditedEtaDays={s.expeditedEtaDays} expeditedPremiumPct={s.expeditedPremiumPct}
           onExportCsv={s.exportCsv} hasRecommendations={s.simulation.recommendations.length > 0}
-          onOpenSettings={() => setSettingsOpen(true)} onResetAll={s.resetAll}
+          onOpenSettings={() => setSettingsOpen(true)} onOpenShare={() => setShareOpen(true)} onResetAll={s.resetAll}
         />
         <main id="main-content" className="flex min-w-0 flex-1 flex-col gap-5 p-4 sm:p-6">
           <div className="sr-only" aria-live="polite">
@@ -137,13 +168,10 @@ export function StockShieldWorkspace({ initialSimulation }: { initialSimulation:
           </div>
         </main>
       </div>
-      <SettingsModal
-        open={settingsOpen} onClose={() => setSettingsOpen(false)}
-        theme={theme} onThemeChange={onThemeChange}
-        simIterations={s.simIterations} onSimIterationsChange={s.setSimIterations}
-        expeditedEtaDays={s.expeditedEtaDays} onExpeditedEtaChange={s.setExpeditedEtaDays}
-        expeditedPremiumPct={s.expeditedPremiumPct} onExpeditedPremiumChange={s.setExpeditedPremiumPct}
-        voiceLang={s.voiceLang} onVoiceLangChange={s.setVoiceLang} onResetAll={s.resetAll}
+      <WorkspaceModals
+        s={s} settingsOpen={settingsOpen} onCloseSettings={() => setSettingsOpen(false)}
+        shareOpen={shareOpen} onCloseShare={() => setShareOpen(false)}
+        theme={theme} onThemeChange={onThemeChange} activePresetLabel={activePresetLabel}
       />
       <footer className="border-t border-slate-200 bg-white px-4 py-3 text-center text-xs text-slate-500">
         StockShield Demo · Synthetic manufacturing data · Simulation-based estimates · No purchase orders are executed

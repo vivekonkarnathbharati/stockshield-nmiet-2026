@@ -24,7 +24,7 @@ function PoRow({ rank, rec, cls, onSelectSku }: { rank: number; rec: PoRecommend
       <td className="py-2 pr-3"><span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[11px]">{cls}</span></td>
       <td className="py-2 pr-3">
         {rec.supplierId} ({rec.etaDays}d)
-        {rec.isExpedited && <span className="ml-1.5 rounded bg-indigo-100 px-1.5 py-0.5 text-[10px] font-bold text-[#4f46e5]">EXPEDITED</span>}
+        {rec.isExpedited && <span className="ml-1.5 rounded bg-indigo-50 px-1.5 py-0.5 text-[10px] font-bold text-[#4f46e5]">EXPEDITED</span>}
       </td>
       <td className="py-2 pr-3 font-medium">{rec.orderQty.toLocaleString("en-IN")}</td>
       <td className="py-2 pr-3">₹{rec.totalCostInr.toLocaleString("en-IN")}</td>
@@ -54,7 +54,7 @@ function ResidualRiskBox({ skus, recommendations, skuResults }: { skus: readonly
 
   if (unresolved.length === 0) return null;
   return (
-    <div className="mt-4 rounded-lg border border-amber-200 bg-amber-50/60 p-3 text-xs">
+    <div className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs">
       <p className="font-bold text-amber-950">Unresolved Risk Under Current Budget ({unresolved.length} top unfunded SKUs)</p>
       <ul className="mt-1.5 space-y-1 text-amber-900">
         {unresolved.map((u) => (
