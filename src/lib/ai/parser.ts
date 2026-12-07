@@ -105,15 +105,18 @@ export async function parseDisruptionMessage(message: string): Promise<{
     };
   }
   try {
-    const parsed = extractJsonObject(aiResult.text) as { shocks?: unknown };
-    if (!parsed || !Array.isArray(parsed.shocks)) {
+    const parsed = extractJsonObject(aiResult.text);
+    const shocks = Array.isArray(parsed)
+      ? parsed
+      : (parsed as { shocks?: unknown } | null)?.shocks;
+    if (!Array.isArray(shocks)) {
       return {
         rawShocks: parseWithDeterministicFallback(message),
         source: "fallback",
         fallbackReason: "Malformed Gemini JSON — deterministic fallback used",
       };
     }
-    return { rawShocks: parsed.shocks, source: "gemini" };
+    return { rawShocks: shocks, source: "gemini" };
   } catch {
     return {
       rawShocks: parseWithDeterministicFallback(message),
