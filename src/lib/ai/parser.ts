@@ -19,7 +19,7 @@ const SUPPLIER_PATTERNS: Array<[RegExp, string]> = [
   [/chakan\s*foundry|चाकण/i, "SUP-CHAKAN"],
   [/pcmc|पिंपरी/i, "SUP-PCMC"],
   [/talegaon|तळेगाव/i, "SUP-TALEGAON"],
-  [/nhava\s*sheva|customs|import|पोर्ट|आयात/i, "SUP-IMPORT"],
+  [/nhava\s*sheva|customs|\bimports?\b|पोर्ट|आयात/i, "SUP-IMPORT"],
 ];
 
 const CUSTOMER_PATTERNS: Array<[RegExp, string]> = [

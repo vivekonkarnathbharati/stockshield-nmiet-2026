@@ -34,11 +34,11 @@ Using an **"AI Proposes, App Decides"** architecture:
 | Hackathon Requirement | Implemented Behavior | Source File(s) |
 | :--- | :--- | :--- |
 | **Industries Vertical Alignment** | 32-SKU Pune auto-parts MSME catalog with supplier/customer links & line-stop criticality | `src/data/skus.ts`, `src/data/presets.ts` |
-| **Working Functionality & Dynamic Interactions** | 4 Judge Mode presets, live budget slider, service-level selector, SKU fan-chart inspector, CSV export | `src/components/*`, `src/hooks/useStockShield.ts` |
+| **Working Functionality & Dynamic Interactions** | 4 Judge Mode presets, sticky collapsible sidebar, live budget slider, service-level & expedited controls, multilingual voice (`en-IN`/`hi-IN`/`mr-IN`), `.txt`/`.eml`/`.md` attach, custom CSV import, Midnight Navy/Light theme, Share modal | `src/components/*`, `src/hooks/useStockShield.ts` |
 | **Intelligent Logical Decision-Making** | ABC-XYZ matrix, EOQ, Safety Stock, ROP, seeded CRN Monte Carlo, greedy PO optimizer | `src/lib/engine/*.ts` |
 | **AI Where It Adds Genuine Value** | Gemini shock extraction + isolated executive trade-off brief with deterministic fallbacks | `src/lib/ai/*.ts`, `src/app/api/analyze/route.ts` |
 | **Security & Responsible Implementation** | Server-only API key, `20 KB` body cap (`413`), IP rate limiter, validator & quote verification | `src/lib/security/*.ts`, `next.config.ts` |
-| **Code Quality & Testing** | ESLint enforced (`complexity <= 15`, `max-lines <= 250`), 19 Vitest/RTL tests + live smoke script | `eslint.config.mjs`, `src/__tests__/*`, `scripts/smoke.ts` |
+| **Code Quality & Testing** | ESLint enforced (`complexity <= 15`, `max-lines <= 250`), 26 Vitest/RTL tests across 7 test files + live smoke script | `eslint.config.mjs`, `src/__tests__/*`, `scripts/smoke.ts` |
 
 ---
 
@@ -81,13 +81,22 @@ src/
 │   ├── layout.tsx
 │   └── page.tsx
 ├── components/
+│   ├── AuditDetailModal.tsx
 │   ├── AuditPanel.tsx
 │   ├── DisruptionPanel.tsx
 │   ├── FanChart.tsx
 │   ├── HeaderBar.tsx
 │   ├── ImpactStrip.tsx
 │   ├── PoTable.tsx
-│   └── StockShieldWorkspace.tsx
+│   ├── PortfolioMatrixTab.tsx
+│   ├── SettingsModal.tsx
+│   ├── ShareModal.tsx
+│   ├── Sidebar.tsx
+│   ├── SkuCatalogTab.tsx
+│   ├── StockShieldLogo.tsx
+│   ├── StockShieldWorkspace.tsx
+│   ├── ThreeStageStrip.tsx
+│   └── VoiceAndFileBar.tsx
 ├── data/{presets.ts,skus.ts}
 ├── hooks/useStockShield.ts
 ├── lib/

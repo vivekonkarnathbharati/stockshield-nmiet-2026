@@ -7,7 +7,7 @@ export const PRESET_SCENARIOS: readonly PresetScenario[] = [
     badge: "+12d Supply",
     description:
       "Furnace breakdown at Chakan Foundry delays fasteners and cast housings by 12 days.",
-    budgetInr: 150000,
+    budgetInr: 350000,
     serviceLevel: 95,
     sampleMessage:
       "Chakan Foundry ka furnace breakdown ho gaya hai, Brake Caliper Bolt aur Casting Housing dispatch 12 din late hoga.",
@@ -27,7 +27,7 @@ export const PRESET_SCENARIOS: readonly PresetScenario[] = [
     badge: "+35% Demand",
     description:
       "Pune Motors increases Q4 vehicle assembly schedule by 35% while Chakan Foundry is delayed.",
-    budgetInr: 150000,
+    budgetInr: 450000,
     serviceLevel: 95,
     sampleMessage:
       "Chakan Foundry dispatch 10 days late due to tooling maintenance. Also Pune Motors called — next month orders are 35% extra.",
@@ -54,7 +54,7 @@ export const PRESET_SCENARIOS: readonly PresetScenario[] = [
     badge: "+18d Imports",
     description:
       "Nhava Sheva customs inspection holds all imported sensors and EV modules by 18 days.",
-    budgetInr: 180000,
+    budgetInr: 400000,
     serviceLevel: 95,
     sampleMessage:
       "Urgent Customs Notice: Nhava Sheva port inspection hold on all imported Pressure Sensors and ABS Modules. Expect an 18-day delay.",
@@ -71,10 +71,10 @@ export const PRESET_SCENARIOS: readonly PresetScenario[] = [
   {
     id: "working-capital-crunch",
     label: "Working Capital Crunch",
-    badge: "₹90K Budget",
+    badge: "₹2L Budget",
     description:
-      "Combined foundry + import delays with purchasing budget tightened by 40% to ₹90,000.",
-    budgetInr: 90000,
+      "Combined foundry + import delays with purchasing budget tightened to ₹2,00,000.",
+    budgetInr: 200000,
     serviceLevel: 95,
     sampleMessage:
       "Chakan Foundry delayed 8 days and imported sensors delayed 10 days; finance capped this week's PO budget at 90k.",

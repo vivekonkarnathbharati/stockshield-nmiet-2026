@@ -61,7 +61,7 @@ function ControlsSection(props: Pick<
           <span>Working Capital PO Budget</span>
           <span className="font-mono font-bold text-slate-900">₹{props.budgetInr.toLocaleString("en-IN")}</span>
         </label>
-        <input id="budget-slider" type="range" min={30000} max={300000} step={10000} value={props.budgetInr} onChange={(e) => props.onBudgetChange(Number(e.target.value))} className="mt-2 w-full accent-[#4f46e5]" />
+        <input id="budget-slider" type="range" min={50000} max={1000000} step={25000} value={props.budgetInr} onChange={(e) => props.onBudgetChange(Number(e.target.value))} className="mt-2 w-full accent-[#4f46e5]" />
       </div>
       <div>
         <span className="block text-xs font-semibold text-slate-700">Target Cycle Service Level (Z-Score)</span>

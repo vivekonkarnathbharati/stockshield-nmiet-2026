@@ -59,9 +59,11 @@ function buildCandidates(
   probBefore: number, lossBeforeInr: number, input: OptimizeInput
 ): CandidatePo[] {
   if (probBefore <= 0) return [];
+  const threeDay = Math.max(1, Math.round(metrics.effectiveDailyDemand * 3));
   const sevenDay = Math.max(1, Math.round(metrics.effectiveDailyDemand * 7));
   const halfEoq = Math.max(1, Math.round(metrics.eoq * 0.5));
-  const tiers = Array.from(new Set([sevenDay, halfEoq, Math.max(1, metrics.eoq)]));
+  const slOrderQty = Math.max(1, Math.round(metrics.reorderPoint - (sku.currentStock + sku.onOrderQty)));
+  const tiers = Array.from(new Set([threeDay, sevenDay, halfEoq, Math.max(1, metrics.eoq), slOrderQty]));
   const list: CandidatePo[] = [];
 
   for (const qty of tiers) {

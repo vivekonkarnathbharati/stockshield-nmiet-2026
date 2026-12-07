@@ -55,7 +55,11 @@ function createInitialState(initialSimulation: SimulationSummary): WorkspaceStat
 }
 
 function downloadPoCsv(recommendations: PoRecommendation[]): void {
-  const esc = (v: string | number) => `"${String(v).replace(/"/g, '""')}"`;
+  const esc = (v: string | number) => {
+    const raw = String(v);
+    const safe = /^[=+\-@]/.test(raw) ? `'${raw}` : raw;
+    return `"${safe.replace(/"/g, '""')}"`;
+  };
   const header = "SKU ID,Component,Supplier,Order Qty,Total Cost (INR),ETA (Days),Expedited,Risk Before,Risk After,SKU Loss Proxy Avoided (INR)";
   const rows = recommendations.map((r) =>
     [esc(r.skuId), esc(r.skuName), esc(r.supplierId), r.orderQty, r.totalCostInr, r.etaDays, r.isExpedited ? "Yes" : "No",
@@ -121,7 +125,7 @@ function readUrlScenario(): Partial<WorkspaceState> | null {
   if (!found && !Number.isFinite(b) && !exp) return null;
   return {
     ...(found ? { activePresetId: found.id, shocks: found.shocks, message: found.sampleMessage, auditLog: buildInitialAudit(found) } : {}),
-    ...(Number.isFinite(b) && b >= 30000 && b <= 300000 ? { budgetInr: b } : {}),
+    ...(Number.isFinite(b) && b >= 50000 && b <= 2000000 ? { budgetInr: b } : {}),
     ...(sl === 90 || sl === 95 || sl === 99 ? { serviceLevel: sl } : {}),
     allowExpedited: exp,
   };
