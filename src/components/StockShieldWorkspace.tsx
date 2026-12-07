@@ -36,13 +36,21 @@ function SimulatorTabView({ s }: { s: ReturnType<typeof useStockShield> }) {
         onBudgetChange={s.setBudgetInr}
         serviceLevel={s.serviceLevel}
         onServiceLevelChange={s.setServiceLevel}
+        allowExpedited={s.allowExpedited}
+        onToggleExpedited={s.toggleExpedited}
         shocks={s.shocks}
         onRemoveShock={s.removeShock}
       />
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
         <div className="lg:col-span-2">
           {skuResult && skuMetrics && (
-            <FanChart selectedSkuId={s.selectedSkuId} onSelectSku={s.setSelectedSkuId} skuResult={skuResult} metrics={skuMetrics} />
+            <FanChart
+              skus={s.activeSkus}
+              selectedSkuId={s.selectedSkuId}
+              onSelectSku={s.setSelectedSkuId}
+              skuResult={skuResult}
+              metrics={skuMetrics}
+            />
           )}
         </div>
         <AuditPanel
@@ -97,8 +105,18 @@ export function StockShieldWorkspace({ initialSimulation }: { initialSimulation:
           ))}
         </nav>
         {activeTab === "simulator" && <SimulatorTabView s={s} />}
-        {activeTab === "matrix" && <PortfolioMatrixTab simulation={s.simulation} onInspectSku={handleInspectSku} />}
-        {activeTab === "catalog" && <SkuCatalogTab simulation={s.simulation} onInspectSku={handleInspectSku} />}
+        {activeTab === "matrix" && <PortfolioMatrixTab skus={s.activeSkus} simulation={s.simulation} onInspectSku={handleInspectSku} />}
+        {activeTab === "catalog" && (
+          <SkuCatalogTab
+            skus={s.activeSkus}
+            isCustomCatalog={s.isCustomCatalog}
+            csvError={s.csvError}
+            onImportCsvText={s.importCsvText}
+            onResetCatalog={s.resetCatalog}
+            simulation={s.simulation}
+            onInspectSku={handleInspectSku}
+          />
+        )}
       </main>
     </div>
   );

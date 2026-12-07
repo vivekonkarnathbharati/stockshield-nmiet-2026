@@ -37,4 +37,20 @@ describe("knapsack optimizer", () => {
     );
     expect(result.recommendations.length).toBeGreaterThan(0);
   });
+
+  it("supports expedited 3-day sourcing (+25% cost) when supplier delay exceeds horizon", () => {
+    const urgentSkus = SKUS.map((s) => (s.id === "SKU-001" ? { ...s, currentStock: 2000, onOrderQty: 0 } : s));
+    const expResult = runSimulationAndOptimize({
+      skus: urgentSkus,
+      shocks: [{ targetType: "supplier", targetId: "SUP-CHAKAN", delayDays: 28, demandMultiplier: 1, evidenceQuote: "28 days" }],
+      serviceLevel: 95,
+      budgetInr: 250000,
+      allowExpedited: true,
+      iterations: 200,
+    });
+
+    expect(expResult.expeditedEnabled).toBe(true);
+    expect(expResult.capitalUsedInr).toBeLessThanOrEqual(250000);
+    expect(expResult.recommendations.some((r) => r.isExpedited && r.etaDays === 3)).toBe(true);
+  });
 });

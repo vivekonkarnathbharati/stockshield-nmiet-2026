@@ -1,9 +1,9 @@
 "use client";
 
-import { SKUS } from "@/data/skus";
-import type { DailyBand, InventoryMetrics, SkuSimulation } from "@/lib/types";
+import type { DailyBand, InventoryMetrics, SkuItem, SkuSimulation } from "@/lib/types";
 
 interface FanChartProps {
+  skus: readonly SkuItem[];
   selectedSkuId: string;
   onSelectSku: (skuId: string) => void;
   skuResult: SkuSimulation;
@@ -66,7 +66,7 @@ function FanChartTable({ skuResult }: { skuResult: SkuSimulation }) {
   );
 }
 
-export function FanChart({ selectedSkuId, onSelectSku, skuResult, metrics }: FanChartProps) {
+export function FanChart({ skus, selectedSkuId, onSelectSku, skuResult, metrics }: FanChartProps) {
   const w = 560;
   const h = 210;
   const maxVal = Math.max(
@@ -94,7 +94,7 @@ export function FanChart({ selectedSkuId, onSelectSku, skuResult, metrics }: Fan
             onChange={(e) => onSelectSku(e.target.value)}
             className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-900"
           >
-            {SKUS.map((sku) => (
+            {skus.map((sku) => (
               <option key={sku.id} value={sku.id}>{sku.id} — {sku.name}</option>
             ))}
           </select>

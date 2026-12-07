@@ -103,6 +103,7 @@ export interface PoRecommendation {
   orderQty: number;
   totalCostInr: number;
   etaDays: number;
+  isExpedited: boolean;
   stockoutProbBefore: number;
   stockoutProbAfter: number;
   expectedLossAvoidedInr: number;
@@ -112,6 +113,7 @@ export interface PoRecommendation {
 export interface SimulationSummary {
   budgetInr: number;
   capitalUsedInr: number;
+  expeditedEnabled: boolean;
   weightedRiskBeforePct: number;
   weightedRiskAfterPct: number;
   expectedLossBeforeInr: number;

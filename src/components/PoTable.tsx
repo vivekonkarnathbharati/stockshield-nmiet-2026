@@ -29,7 +29,14 @@ function PoRow({
         </button>
       </td>
       <td className="py-2 pr-3"><span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[11px]">{cls}</span></td>
-      <td className="py-2 pr-3">{rec.supplierId} ({rec.etaDays}d)</td>
+      <td className="py-2 pr-3">
+        {rec.supplierId} ({rec.etaDays}d)
+        {rec.isExpedited && (
+          <span className="ml-1.5 rounded bg-indigo-100 px-1.5 py-0.5 text-[10px] font-bold text-[#4f46e5]">
+            EXPEDITED
+          </span>
+        )}
+      </td>
       <td className="py-2 pr-3 font-medium">{rec.orderQty.toLocaleString("en-IN")}</td>
       <td className="py-2 pr-3">₹{rec.totalCostInr.toLocaleString("en-IN")}</td>
       <td className="py-2 pr-3">

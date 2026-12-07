@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { SKUS } from "@/data/skus";
 import { buildTemplateBullets } from "@/lib/ai/template";
+import { sanitizeCustomSkus } from "@/lib/engine/csvImport";
 import { runSimulationAndOptimize } from "@/lib/engine/knapsack";
 import { readBoundedJson } from "@/lib/security/bodyLimit";
 import { checkRateLimit } from "@/lib/security/rateLimit";
@@ -40,13 +41,16 @@ export async function POST(req: Request) {
       ? (slRaw as ServiceLevel)
       : 95;
 
+  const allowExpedited = Boolean(body.data.allowExpedited);
+  const activeSkus = sanitizeCustomSkus(body.data.customSkus) ?? SKUS;
   const rawShocks = Array.isArray(body.data.shocks) ? body.data.shocks : [];
   const validated = validateStructuredShocks(rawShocks);
   const simulation = runSimulationAndOptimize({
-    skus: SKUS,
+    skus: activeSkus,
     shocks: validated.shocks,
     serviceLevel,
     budgetInr,
+    allowExpedited,
   });
 
   return NextResponse.json(

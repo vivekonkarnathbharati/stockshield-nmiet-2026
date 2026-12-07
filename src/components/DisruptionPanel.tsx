@@ -13,32 +13,59 @@ interface DisruptionPanelProps {
   onBudgetChange: (val: number) => void;
   serviceLevel: ServiceLevel;
   onServiceLevelChange: (val: ServiceLevel) => void;
+  allowExpedited: boolean;
+  onToggleExpedited: () => void;
   shocks: SupplyShock[];
   onRemoveShock: (idx: number) => void;
 }
 
 const SERVICE_LEVELS: readonly ServiceLevel[] = [90, 95, 99];
 
+function ExpeditedControl({
+  allowExpedited,
+  onToggleExpedited,
+}: {
+  allowExpedited: boolean;
+  onToggleExpedited: () => void;
+}) {
+  return (
+    <div>
+      <span className="block text-xs font-semibold text-slate-700">
+        Alternate / Expedited Sourcing
+      </span>
+      <button
+        type="button"
+        aria-pressed={allowExpedited}
+        onClick={onToggleExpedited}
+        className={`mt-1.5 w-full rounded-lg border px-3 py-1.5 text-xs font-semibold transition ${
+          allowExpedited
+            ? "border-[#4f46e5] bg-[#4f46e5] text-white"
+            : "border-slate-300 bg-white text-slate-700 hover:border-[#4f46e5]"
+        }`}
+      >
+        {allowExpedited ? "Expedited ON (+25% cost, 3d ETA)" : "Enable Expedited (+25% cost, 3d)"}
+      </button>
+    </div>
+  );
+}
+
 function BudgetAndServiceControls({
   budgetInr,
   onBudgetChange,
   serviceLevel,
   onServiceLevelChange,
+  allowExpedited,
+  onToggleExpedited,
 }: Pick<
   DisruptionPanelProps,
-  "budgetInr" | "onBudgetChange" | "serviceLevel" | "onServiceLevelChange"
+  "budgetInr" | "onBudgetChange" | "serviceLevel" | "onServiceLevelChange" | "allowExpedited" | "onToggleExpedited"
 >) {
   return (
-    <div className="grid grid-cols-1 gap-4 border-t border-slate-100 pt-3 sm:grid-cols-2">
+    <div className="grid grid-cols-1 gap-4 border-t border-slate-100 pt-3 sm:grid-cols-3">
       <div>
-        <label
-          htmlFor="budget-slider"
-          className="flex items-center justify-between text-xs font-semibold text-slate-700"
-        >
+        <label htmlFor="budget-slider" className="flex items-center justify-between text-xs font-semibold text-slate-700">
           <span>Working Capital PO Budget</span>
-          <span className="text-sm font-bold text-slate-900">
-            ₹{budgetInr.toLocaleString("en-IN")}
-          </span>
+          <span className="text-sm font-bold text-slate-900">₹{budgetInr.toLocaleString("en-IN")}</span>
         </label>
         <input
           id="budget-slider"
@@ -51,32 +78,25 @@ function BudgetAndServiceControls({
           className="mt-2 w-full accent-[#4f46e5]"
         />
       </div>
-
       <div>
-        <span className="block text-xs font-semibold text-slate-700">
-          Target Cycle Service Level (Z-Score)
-        </span>
+        <span className="block text-xs font-semibold text-slate-700">Target Cycle Service Level (Z-Score)</span>
         <div className="mt-1.5 flex gap-2" role="group" aria-label="Target Service Level">
-          {SERVICE_LEVELS.map((sl) => {
-            const active = serviceLevel === sl;
-            return (
-              <button
-                key={sl}
-                type="button"
-                aria-pressed={active}
-                onClick={() => onServiceLevelChange(sl)}
-                className={`flex-1 rounded-lg border py-1.5 text-xs font-semibold ${
-                  active
-                    ? "border-[#4f46e5] bg-[#4f46e5] text-white"
-                    : "border-slate-300 bg-white text-slate-700 hover:border-[#4f46e5]"
-                }`}
-              >
-                {sl}%
-              </button>
-            );
-          })}
+          {SERVICE_LEVELS.map((sl) => (
+            <button
+              key={sl}
+              type="button"
+              aria-pressed={serviceLevel === sl}
+              onClick={() => onServiceLevelChange(sl)}
+              className={`flex-1 rounded-lg border py-1.5 text-xs font-semibold ${
+                serviceLevel === sl ? "border-[#4f46e5] bg-[#4f46e5] text-white" : "border-slate-300 bg-white text-slate-700 hover:border-[#4f46e5]"
+              }`}
+            >
+              {sl}%
+            </button>
+          ))}
         </div>
       </div>
+      <ExpeditedControl allowExpedited={allowExpedited} onToggleExpedited={onToggleExpedited} />
     </div>
   );
 }
@@ -151,6 +171,8 @@ export function DisruptionPanel(props: DisruptionPanelProps) {
           onBudgetChange={props.onBudgetChange}
           serviceLevel={props.serviceLevel}
           onServiceLevelChange={props.onServiceLevelChange}
+          allowExpedited={props.allowExpedited}
+          onToggleExpedited={props.onToggleExpedited}
         />
         <ShockChips shocks={props.shocks} onRemoveShock={props.onRemoveShock} />
       </div>

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { SKUS } from "@/data/skus";
 import { generateTradeoffBrief } from "@/lib/ai/explainer";
 import { parseDisruptionMessage } from "@/lib/ai/parser";
+import { sanitizeCustomSkus } from "@/lib/engine/csvImport";
 import { runSimulationAndOptimize } from "@/lib/engine/knapsack";
 import { readBoundedJson } from "@/lib/security/bodyLimit";
 import { checkRateLimit } from "@/lib/security/rateLimit";
@@ -59,14 +60,17 @@ export async function POST(req: Request) {
       ? (slRaw as ServiceLevel)
       : 95;
 
+  const allowExpedited = Boolean(body.data.allowExpedited);
+  const activeSkus = sanitizeCustomSkus(body.data.customSkus) ?? SKUS;
   const parsed = await parseDisruptionMessage(message);
   const validated = validateProposedShocks(parsed.rawShocks, message);
 
   const simulation = runSimulationAndOptimize({
-    skus: SKUS,
+    skus: activeSkus,
     shocks: validated.shocks,
     serviceLevel,
     budgetInr,
+    allowExpedited,
   });
 
   const brief = await generateTradeoffBrief(simulation);
