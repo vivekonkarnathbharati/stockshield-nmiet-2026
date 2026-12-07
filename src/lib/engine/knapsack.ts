@@ -139,36 +139,73 @@ function evaluateBaseline(input: OptimizeInput, iterations: number, baseSeed: nu
   return { metricsMap, skuResults, candidates, totalWeight, weightedProbBefore, weightedDaysBefore, expectedLossBeforeInr, atRiskSkuCount };
 }
 
-function selectGreedyPos(candidates: CandidatePo[], skuResults: Record<string, SkuSimulation>, budgetInr: number, iterations: number) {
-  candidates.sort((a, b) => b.benefitPerRupee - a.benefitPerRupee);
-  let capitalUsedInr = 0;
-  const recommendations: PoRecommendation[] = [];
-  const chosenSkus = new Set<string>();
-
-  for (const cand of candidates) {
-    if (chosenSkus.has(cand.sku.id) || capitalUsedInr + cand.totalCostInr > budgetInr) continue;
-    chosenSkus.add(cand.sku.id);
-    capitalUsedInr += cand.totalCostInr;
-    const withBands = runMonteCarloWithMatrix({
-      sku: cand.sku, demandMatrix: cand.demandMatrix, iterations, effectiveLeadTimeDays: cand.etaDays,
-      inTransitEtaDays: cand.inTransitEtaDays, extraOrderQty: cand.orderQty,
-    });
-    skuResults[cand.sku.id] = {
-      ...skuResults[cand.sku.id], stockoutProbAfter: cand.probAfter,
-      expectedStockoutDaysAfter: cand.daysAfter, expectedLossAfterInr: cand.lossAfterInr, bandsAfter: withBands.bands,
-    };
-    recommendations.push({
-      skuId: cand.sku.id, skuName: cand.sku.name, supplierId: cand.sku.supplierId, category: cand.sku.category,
-      orderQty: cand.orderQty, totalCostInr: cand.totalCostInr, etaDays: cand.etaDays, isExpedited: cand.isExpedited,
-      stockoutProbBefore: cand.probBefore, stockoutProbAfter: cand.probAfter,
-      expectedStockoutDaysBefore: cand.daysBefore, expectedStockoutDaysAfter: cand.daysAfter,
-      expectedLossAvoidedInr: cand.lossAvoidedInr, benefitPerRupee: Number(cand.benefitPerRupee.toFixed(2)),
-    });
+function findBestUpgrade(chosen: Map<string, CandidatePo>, bySku: Map<string, CandidatePo[]>, remainingBudget: number) {
+  let best: { cand: CandidatePo; deltaCost: number; roi: number } | null = null;
+  for (const [skuId, cur] of chosen.entries()) {
+    for (const next of bySku.get(skuId) ?? []) {
+      if (next.isExpedited !== cur.isExpedited || next.lossAvoidedInr <= cur.lossAvoidedInr) continue;
+      if (next.probAfter > cur.probAfter || next.daysAfter > cur.daysAfter) continue;
+      const deltaCost = next.totalCostInr - cur.totalCostInr;
+      if (deltaCost > remainingBudget) continue;
+      const roi = (next.lossAvoidedInr - cur.lossAvoidedInr) / Math.max(1, deltaCost);
+      if (!best || roi > best.roi) best = { cand: next, deltaCost, roi };
+    }
   }
+  return best;
+}
+
+function upgradeChosenPos(chosen: Map<string, CandidatePo>, allCandidates: CandidatePo[], capitalUsedInr: number, budgetInr: number): number {
+  const bySku = new Map<string, CandidatePo[]>();
+  for (const c of allCandidates) {
+    const arr = bySku.get(c.sku.id);
+    if (arr) arr.push(c);
+    else bySku.set(c.sku.id, [c]);
+  }
+  let used = capitalUsedInr;
+  for (let step = 0; step < allCandidates.length; step++) {
+    const best = findBestUpgrade(chosen, bySku, budgetInr - used);
+    if (!best) break;
+    used += best.deltaCost;
+    chosen.set(best.cand.sku.id, best.cand);
+  }
+  return used;
+}
+
+function selectGreedyPos(candidates: CandidatePo[], skuResults: Record<string, SkuSimulation>, budgetInr: number, iterations: number) {
+  const sorted = [...candidates].sort((a, b) => b.benefitPerRupee - a.benefitPerRupee);
+  let capitalUsedInr = 0;
+  const chosen = new Map<string, CandidatePo>();
+
+  for (const cand of sorted) {
+    if (chosen.has(cand.sku.id) || capitalUsedInr + cand.totalCostInr > budgetInr) continue;
+    chosen.set(cand.sku.id, cand);
+    capitalUsedInr += cand.totalCostInr;
+  }
+  capitalUsedInr = upgradeChosenPos(chosen, sorted, capitalUsedInr, budgetInr);
+
+  const recommendations: PoRecommendation[] = Array.from(chosen.values())
+    .sort((a, b) => b.benefitPerRupee - a.benefitPerRupee)
+    .map((cand) => {
+      const withBands = runMonteCarloWithMatrix({
+        sku: cand.sku, demandMatrix: cand.demandMatrix, iterations, effectiveLeadTimeDays: cand.etaDays,
+        inTransitEtaDays: cand.inTransitEtaDays, extraOrderQty: cand.orderQty,
+      });
+      skuResults[cand.sku.id] = {
+        ...skuResults[cand.sku.id], stockoutProbAfter: cand.probAfter,
+        expectedStockoutDaysAfter: cand.daysAfter, expectedLossAfterInr: cand.lossAfterInr, bandsAfter: withBands.bands,
+      };
+      return {
+        skuId: cand.sku.id, skuName: cand.sku.name, supplierId: cand.sku.supplierId, category: cand.sku.category,
+        orderQty: cand.orderQty, totalCostInr: cand.totalCostInr, etaDays: cand.etaDays, isExpedited: cand.isExpedited,
+        stockoutProbBefore: cand.probBefore, stockoutProbAfter: cand.probAfter,
+        expectedStockoutDaysBefore: cand.daysBefore, expectedStockoutDaysAfter: cand.daysAfter,
+        expectedLossAvoidedInr: cand.lossAvoidedInr, benefitPerRupee: Number(cand.benefitPerRupee.toFixed(2)),
+      };
+    });
   return { capitalUsedInr, recommendations };
 }
 
-/** Evaluates all SKUs via seeded CRN Monte Carlo and greedily selects POs within budget. */
+/** Evaluates all SKUs via seeded CRN Monte Carlo and optimizes PO tiers within budget. */
 export function runSimulationAndOptimize(input: OptimizeInput): SimulationSummary {
   const iterations = Math.min(MAX_SIM_ITERATIONS, Math.max(50, input.iterations ?? DEFAULT_SIM_ITERATIONS));
   const baseSeed = input.seed ?? 20261208;

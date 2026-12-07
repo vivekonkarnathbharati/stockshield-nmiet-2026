@@ -10,6 +10,7 @@ import { hasPromptInjection, validateProposedShocks } from "@/lib/security/valid
 import type { AnalyzeResponse } from "@/lib/types";
 
 export const maxDuration = 30;
+const MAX_MESSAGE_CHARS = 6_000;
 
 export async function POST(req: Request) {
   if (!checkRateLimit(getClientIp(req))) {
@@ -22,6 +23,9 @@ export async function POST(req: Request) {
   const message = typeof body.data.message === "string" ? body.data.message.trim() : "";
   if (!message) {
     return NextResponse.json({ error: "Disruption message cannot be empty." }, { status: 400, headers: NO_STORE });
+  }
+  if (message.length > MAX_MESSAGE_CHARS) {
+    return NextResponse.json({ error: `Disruption message exceeds ${MAX_MESSAGE_CHARS.toLocaleString("en-IN")} character limit.` }, { status: 400, headers: NO_STORE });
   }
   if (hasPromptInjection(message)) {
     return NextResponse.json({ error: "Suspicious instructions detected. Please submit a clean disruption message." }, { status: 400, headers: NO_STORE });

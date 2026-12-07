@@ -54,7 +54,8 @@ function SimulatorTabView({ s }: { s: ReturnType<typeof useStockShield> }) {
       <PoTable
         skus={s.activeSkus} recommendations={s.simulation.recommendations} skuResults={s.simulation.skuResults}
         abcXyzMap={s.simulation.abcXyzMap} budgetInr={s.simulation.budgetInr}
-        capitalUsedInr={s.simulation.capitalUsedInr} onSelectSku={s.setSelectedSkuId}
+        capitalUsedInr={s.simulation.capitalUsedInr} selectedSkuId={s.selectedSkuId}
+        allowExpedited={s.allowExpedited} onEnableExpedited={s.toggleExpedited} onSelectSku={s.setSelectedSkuId}
       />
     </div>
   );

@@ -65,7 +65,7 @@ function CsvToolbar({ isCustomCatalog, onImportCsvText, onResetCatalog }: { isCu
       <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-[#4f46e5] px-3 py-1.5 font-semibold text-white hover:bg-[#4338ca]">
         <Upload className="h-3.5 w-3.5" aria-hidden="true" />
         Import StockShield CSV
-        <input type="file" accept=".csv,text/csv" className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; if (f) void f.text().then(onImportCsvText); }} />
+        <input type="file" accept=".csv,text/csv" className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void f.text().then(onImportCsvText); }} />
       </label>
       <button type="button" onClick={downloadSampleCsv} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 font-semibold text-slate-700 hover:bg-slate-50">
         <Download className="h-3.5 w-3.5" aria-hidden="true" />

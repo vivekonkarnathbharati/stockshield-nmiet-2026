@@ -163,9 +163,12 @@ function sanitizeOneSku(item: unknown): SkuItem | null {
   if (!item || typeof item !== "object") return null;
   const r = item as Record<string, unknown>;
   if (typeof r.id !== "string" || typeof r.name !== "string") return null;
+  const id = r.id.trim().slice(0, 32);
+  const name = r.name.trim().slice(0, 60);
+  if (!id || !name) return null;
   return {
-    id: r.id.slice(0, 32),
-    name: r.name.slice(0, 60),
+    id,
+    name,
     category: VALID_CATEGORIES.has(r.category as SkuCategory) ? (r.category as SkuCategory) : "Fasteners",
     supplierId: VALID_SUPPLIERS.has(r.supplierId as SupplierId) ? (r.supplierId as SupplierId) : "SUP-CHAKAN",
     isImported: Boolean(r.isImported),

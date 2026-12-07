@@ -84,6 +84,7 @@ export function VoiceAndFileBar(props: VoiceAndFileBarProps) {
             type="file" accept=".txt,.eml,.md,text/plain" className="sr-only"
             onChange={(e) => {
               const file = e.target.files?.[0];
+              e.target.value = "";
               if (!file) return;
               if (file.size > 20_480) return setVoiceNote("Attached file exceeds 20 KB limit.");
               setVoiceNote(null);
@@ -102,7 +103,9 @@ export function VoiceAndFileBar(props: VoiceAndFileBarProps) {
 
       <div className="flex items-center gap-3">
         {voiceNote && <span role="status" className="font-medium text-amber-800">{voiceNote}</span>}
-        <span className="font-mono text-slate-500">{props.charCount.toLocaleString("en-IN")} / 6,000 chars</span>
+        <span className={`font-mono ${props.charCount > 5500 ? "font-semibold text-amber-700" : "text-slate-500"}`}>
+          {props.charCount.toLocaleString("en-IN")} / 6,000 chars
+        </span>
       </div>
     </div>
   );

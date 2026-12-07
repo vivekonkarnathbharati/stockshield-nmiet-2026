@@ -12,10 +12,12 @@ const VALID_CUSTOMER_IDS = new Set(Object.keys(CUSTOMER_NAMES));
 const VALID_CATEGORIES = new Set(["Fasteners", "Bearings", "Gaskets", "Sensors", "Housings"]);
 const MAX_SHOCKS = 5;
 const INJECTION_PATTERNS = [
-  /ignore\s+(all\s+)?previous\s+instructions/i,
+  /ignore\s+(all\s+)?(previous|prior)\s+instructions/i,
+  /(disregard|forget)\s+(all\s+)?(previous|prior)\s+instructions/i,
   /reveal\s+(your\s+)?(api\s+key|system\s+prompt|secret)/i,
   /system\s*prompt/i,
   /bypass\s+(validation|guardrails?)/i,
+  /process\.env|GEMINI_API_KEY/i,
 ];
 
 /** Normalizes whitespace, smart quotes, and casing for substring verification. */
@@ -117,16 +119,35 @@ function validateSingleShock(
 
   const delay = clampNumber(raw.delayDays, 0, 90, 0);
   const mult = clampNumber(raw.demandMultiplier, 0.5, 3.0, 1);
+  const delayDays = Math.round(delay.val);
+  const demandMultiplier = Number(mult.val.toFixed(2));
+  if (delayDays === 0 && demandMultiplier === 1) {
+    return {
+      shock: null,
+      entries: [{ target: targetId, proposed: "delay=0d, mult=1x", status: "rejected", reason: "No-op shock (0d delay and 1x demand).", evidenceQuote: quote || undefined }],
+    };
+  }
   return {
-    shock: {
-      targetType,
-      targetId,
-      delayDays: Math.round(delay.val),
-      demandMultiplier: Number(mult.val.toFixed(2)),
-      evidenceQuote: quote || "Structured parameter input",
-    },
+    shock: { targetType, targetId, delayDays, demandMultiplier, evidenceQuote: quote || "Structured parameter input" },
     entries: [buildBoundsAudit(targetId, raw, delay, mult, quote || undefined)],
   };
+}
+
+function mergeDuplicateShock(shocks: SupplyShock[], next: SupplyShock, auditLog: AuditEntry[]): boolean {
+  const existingIdx = shocks.findIndex((s) => s.targetType === next.targetType && s.targetId === next.targetId);
+  if (existingIdx < 0) return false;
+  const prev = shocks[existingIdx];
+  const prevSeverity = prev.delayDays + Math.abs(prev.demandMultiplier - 1) * 30;
+  const nextSeverity = next.delayDays + Math.abs(next.demandMultiplier - 1) * 30;
+  if (nextSeverity > prevSeverity) shocks[existingIdx] = next;
+  auditLog.push({
+    target: next.targetId,
+    proposed: `delay=${next.delayDays}d, mult=${next.demandMultiplier}x`,
+    status: "clamped",
+    reason: "Deduplicated repeated target; retained stronger disruption.",
+    evidenceQuote: next.evidenceQuote,
+  });
+  return true;
 }
 
 function runValidationLoop(
@@ -135,11 +156,7 @@ function runValidationLoop(
   customSkuIds?: readonly string[]
 ): ValidationResult {
   if (!Array.isArray(rawShocks)) {
-    return {
-      shocks: [],
-      auditLog: [{ target: "payload", proposed: "non-array", status: "rejected", reason: "Shocks payload must be an array." }],
-      rejectedCount: 1,
-    };
+    return { shocks: [], auditLog: [{ target: "payload", proposed: "non-array", status: "rejected", reason: "Shocks payload must be an array." }], rejectedCount: 1 };
   }
   const activeSkuIds = customSkuIds?.length ? new Set(customSkuIds) : VALID_SKU_IDS;
   const shocks: SupplyShock[] = [];
@@ -152,24 +169,21 @@ function runValidationLoop(
       auditLog.push({ target: "item", proposed: String(item), status: "rejected", reason: "Shock entry must be an object." });
       continue;
     }
-    const { shock, entries } = validateSingleShock(
-      item as Record<string, unknown>,
-      normalizedEmail,
-      activeSkuIds
-    );
-    auditLog.push(...entries);
-    if (shock) shocks.push(shock);
-    else rejectedCount += 1;
+    const { shock, entries } = validateSingleShock(item as Record<string, unknown>, normalizedEmail, activeSkuIds);
+    if (!shock) {
+      auditLog.push(...entries);
+      rejectedCount += 1;
+      continue;
+    }
+    if (!mergeDuplicateShock(shocks, shock, auditLog)) {
+      auditLog.push(...entries);
+      shocks.push(shock);
+    }
   }
 
   if (rawShocks.length > MAX_SHOCKS) {
     rejectedCount += rawShocks.length - MAX_SHOCKS;
-    auditLog.push({
-      target: "shock-cap",
-      proposed: `${rawShocks.length} shocks`,
-      status: "rejected",
-      reason: `Truncated to max ${MAX_SHOCKS} shocks per request.`,
-    });
+    auditLog.push({ target: "shock-cap", proposed: `${rawShocks.length} shocks`, status: "rejected", reason: `Truncated to max ${MAX_SHOCKS} shocks per request.` });
   }
   return { shocks, auditLog, rejectedCount };
 }

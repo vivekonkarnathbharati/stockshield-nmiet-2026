@@ -63,6 +63,12 @@ describe("/api/analyze, /api/simulate, and fallback parser", () => {
     expect(mrShocks[0].targetId).toBe("SUP-CHAKAN");
     expect(mrShocks[0].delayDays).toBe(12);
 
+    const preset4Shocks = parseWithDeterministicFallback("Chakan Foundry delayed 8 days, imported sensors delayed 10 days; Pune Motors orders 20% cut");
+    expect(preset4Shocks).toHaveLength(3);
+    expect(preset4Shocks[0]).toMatchObject({ targetId: "SUP-CHAKAN", delayDays: 8 });
+    expect(preset4Shocks[1]).toMatchObject({ targetId: "SUP-IMPORT", delayDays: 10 });
+    expect(preset4Shocks[2]).toMatchObject({ targetId: "CUST-PUNE-MOTORS", demandMultiplier: 0.8 });
+
     const req = new Request("http://localhost/api/analyze", {
       method: "POST",
       body: JSON.stringify({ message: msg, budgetInr: 150000, serviceLevel: 95 }),
@@ -86,6 +92,7 @@ describe("/api/analyze, /api/simulate, and fallback parser", () => {
           shocks: [{ targetType: "supplier", targetId: "SUP-CHAKAN", delayDays: 120, demandMultiplier: 1 }],
           budgetInr: 150000,
           serviceLevel: 95,
+          iterations: 100,
         }),
       });
 
