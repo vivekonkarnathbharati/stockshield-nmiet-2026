@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { AuditPanel } from "@/components/AuditPanel";
 import { DisruptionPanel } from "@/components/DisruptionPanel";
 import { FanChart } from "@/components/FanChart";
@@ -8,7 +8,7 @@ import { HeaderBar } from "@/components/HeaderBar";
 import { ImpactStrip } from "@/components/ImpactStrip";
 import { PortfolioMatrixTab } from "@/components/PortfolioMatrixTab";
 import { PoTable } from "@/components/PoTable";
-import { SettingsModal } from "@/components/SettingsModal";
+import { SettingsModal, type ThemeMode } from "@/components/SettingsModal";
 import { Sidebar } from "@/components/Sidebar";
 import { SkuCatalogTab } from "@/components/SkuCatalogTab";
 import { ThreeStageStrip } from "@/components/ThreeStageStrip";
@@ -76,11 +76,25 @@ function WorkspaceTabBar({ activeTab, onSelect }: { activeTab: WorkspaceTab; onS
   );
 }
 
+function useThemeMode() {
+  const [theme, setTheme] = useState<ThemeMode>("dark");
+  useEffect(() => {
+    const saved = typeof window !== "undefined" ? window.localStorage.getItem("stockshield-theme") : null;
+    if (saved === "light" || saved === "dark") queueMicrotask(() => setTheme(saved));
+  }, []);
+  const onThemeChange = (next: ThemeMode) => {
+    setTheme(next);
+    if (typeof window !== "undefined") window.localStorage.setItem("stockshield-theme", next);
+  };
+  return { theme, onThemeChange };
+}
+
 export function StockShieldWorkspace({ initialSimulation }: { initialSimulation: SimulationSummary }) {
   const s = useStockShield(initialSimulation);
   const [activeTab, setActiveTab] = useState<WorkspaceTab>("simulator");
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const { theme, onThemeChange } = useThemeMode();
   const activePresetLabel = PRESET_SCENARIOS.find((p) => p.id === s.activePresetId)?.label ?? "Custom Disruption";
 
   const handleInspectSku = (skuId: string) => {
@@ -89,7 +103,7 @@ export function StockShieldWorkspace({ initialSimulation }: { initialSimulation:
   };
 
   return (
-    <div className="flex min-h-screen w-full flex-col bg-slate-50 text-slate-900">
+    <div className={`${theme === "dark" ? "theme-dark" : ""} flex min-h-screen w-full flex-col bg-slate-50 text-slate-900`}>
       <HeaderBar
         sidebarOpen={sidebarOpen} onToggleSidebar={() => setSidebarOpen((p) => !p)}
         recalculating={s.recalculating} simIterations={s.simIterations} activePresetLabel={activePresetLabel}
@@ -125,6 +139,7 @@ export function StockShieldWorkspace({ initialSimulation }: { initialSimulation:
       </div>
       <SettingsModal
         open={settingsOpen} onClose={() => setSettingsOpen(false)}
+        theme={theme} onThemeChange={onThemeChange}
         simIterations={s.simIterations} onSimIterationsChange={s.setSimIterations}
         expeditedEtaDays={s.expeditedEtaDays} onExpeditedEtaChange={s.setExpeditedEtaDays}
         expeditedPremiumPct={s.expeditedPremiumPct} onExpeditedPremiumChange={s.setExpeditedPremiumPct}

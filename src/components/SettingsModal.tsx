@@ -1,13 +1,16 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { RotateCcw, X } from "lucide-react";
+import { Moon, RotateCcw, Sun, X } from "lucide-react";
 
 export type VoiceLang = "en-IN" | "hi-IN" | "mr-IN";
+export type ThemeMode = "dark" | "light";
 
 interface SettingsModalProps {
   open: boolean;
   onClose: () => void;
+  theme: ThemeMode;
+  onThemeChange: (val: ThemeMode) => void;
   simIterations: number;
   onSimIterationsChange: (val: number) => void;
   expeditedEtaDays: number;
@@ -25,14 +28,21 @@ function SettingsFields(props: Omit<SettingsModalProps, "open" | "onClose" | "on
   return (
     <div className="mt-4 space-y-4 text-xs">
       <div>
+        <span className="block font-semibold text-slate-700">Appearance Theme</span>
+        <div className="mt-1.5 flex gap-2" role="group" aria-label="Appearance Theme">
+          <button type="button" aria-pressed={props.theme === "dark"} onClick={() => props.onThemeChange("dark")} className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border py-1.5 font-semibold ${props.theme === "dark" ? "border-[#4f46e5] bg-[#4f46e5] text-white" : "border-slate-300 text-slate-700"}`}>
+            <Moon className="h-3.5 w-3.5" aria-hidden="true" />Midnight Navy (Dark)
+          </button>
+          <button type="button" aria-pressed={props.theme === "light"} onClick={() => props.onThemeChange("light")} className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border py-1.5 font-semibold ${props.theme === "light" ? "border-[#4f46e5] bg-[#4f46e5] text-white" : "border-slate-300 text-slate-700"}`}>
+            <Sun className="h-3.5 w-3.5" aria-hidden="true" />Classic Bright (Light)
+          </button>
+        </div>
+      </div>
+      <div>
         <span className="block font-semibold text-slate-700">Monte Carlo Precision (Seeded CRN Runs)</span>
         <div className="mt-1.5 flex gap-2">
           {ITERATION_OPTIONS.map((n) => (
-            <button
-              key={n} type="button" aria-pressed={props.simIterations === n}
-              onClick={() => props.onSimIterationsChange(n)}
-              className={`flex-1 rounded-lg border py-1.5 font-semibold ${props.simIterations === n ? "border-[#4f46e5] bg-[#4f46e5] text-white" : "border-slate-300 text-slate-700"}`}
-            >
+            <button key={n} type="button" aria-pressed={props.simIterations === n} onClick={() => props.onSimIterationsChange(n)} className={`flex-1 rounded-lg border py-1.5 font-semibold ${props.simIterations === n ? "border-[#4f46e5] bg-[#4f46e5] text-white" : "border-slate-300 text-slate-700"}`}>
               {n} runs
             </button>
           ))}
@@ -74,15 +84,16 @@ export function SettingsModal(props: SettingsModalProps) {
   if (!props.open) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4" role="presentation">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4" role="presentation">
       <div role="dialog" aria-modal="true" aria-labelledby="settings-title" className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-5 shadow-lg">
         <div className="flex items-center justify-between border-b border-slate-200 pb-3">
-          <h2 id="settings-title" className="text-base font-bold text-slate-900">Simulation & Input Settings</h2>
+          <h2 id="settings-title" className="text-base font-bold text-slate-900">Simulation &amp; Appearance Settings</h2>
           <button ref={closeRef} type="button" onClick={props.onClose} aria-label="Close settings" className="rounded-lg p-1 text-slate-500 hover:bg-slate-100">
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
         <SettingsFields
+          theme={props.theme} onThemeChange={props.onThemeChange}
           simIterations={props.simIterations} onSimIterationsChange={props.onSimIterationsChange}
           expeditedEtaDays={props.expeditedEtaDays} onExpeditedEtaChange={props.onExpeditedEtaChange}
           expeditedPremiumPct={props.expeditedPremiumPct} onExpeditedPremiumChange={props.onExpeditedPremiumChange}

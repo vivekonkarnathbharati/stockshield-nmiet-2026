@@ -44,7 +44,7 @@ export function DisruptionPanel(props: DisruptionPanelProps) {
             <label htmlFor="disruption-message" className="block text-sm font-semibold text-slate-900">
               Supplier Email, WhatsApp, or Voice Disruption Note
             </label>
-            <span className="text-[11px] text-slate-500">Supports English, Hinglish, Hindi &amp; Marathi · Sent to Gemini for extraction</span>
+            <span className="text-[11px] font-medium text-slate-500">EN · Hinglish · हिंदी · मराठी</span>
           </div>
           <textarea
             id="disruption-message"
