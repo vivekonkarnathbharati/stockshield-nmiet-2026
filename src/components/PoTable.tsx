@@ -62,11 +62,18 @@ function ResidualRiskBox({ skus, recommendations, skuResults }: { skus: readonly
     .slice(0, 3);
 
   useEffect(() => {
+    if (open) closeRef.current?.focus();
+  }, [open]);
+
+  useEffect(() => {
     if (!open) return;
-    closeRef.current?.focus();
+    document.body.style.overflow = "hidden";
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = "";
+      window.removeEventListener("keydown", onKey);
+    };
   }, [open]);
 
   if (unresolved.length === 0) return null;
@@ -80,7 +87,7 @@ function ResidualRiskBox({ skus, recommendations, skuResults }: { skus: readonly
         View Unfunded SKUs
       </button>
       {open && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/65 p-4" role="presentation">
+        <div onClick={(e) => { if (e.target === e.currentTarget) setOpen(false); }} className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/65 p-4" role="presentation">
           <div role="dialog" aria-modal="true" aria-labelledby="unresolved-title" className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-5 shadow-lg">
             <div className="flex items-center justify-between border-b border-slate-200 pb-3">
               <h3 id="unresolved-title" className="text-sm font-bold text-slate-900">Unresolved Risk Under Current Budget</h3>
