@@ -1,0 +1,76 @@
+"use client";
+
+import type { AbcXyzClass, PoRecommendation } from "@/lib/types";
+
+interface PoTableProps {
+  recommendations: PoRecommendation[];
+  abcXyzMap: Record<string, AbcXyzClass>;
+  onSelectSku: (skuId: string) => void;
+}
+
+function PoRow({
+  rec,
+  cls,
+  onSelectSku,
+}: {
+  rec: PoRecommendation;
+  cls: string;
+  onSelectSku: (skuId: string) => void;
+}) {
+  return (
+    <tr onClick={() => onSelectSku(rec.skuId)} className="cursor-pointer border-b border-slate-100 hover:bg-indigo-50/50">
+      <td className="py-2 pr-3 font-semibold text-slate-900">{rec.skuId} · {rec.skuName}</td>
+      <td className="py-2 pr-3"><span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[11px]">{cls}</span></td>
+      <td className="py-2 pr-3">{rec.supplierId} ({rec.etaDays}d)</td>
+      <td className="py-2 pr-3 font-medium">{rec.orderQty.toLocaleString("en-IN")}</td>
+      <td className="py-2 pr-3">₹{rec.totalCostInr.toLocaleString("en-IN")}</td>
+      <td className="py-2 pr-3">
+        <span className="text-rose-700">{Math.round(rec.stockoutProbBefore * 100)}%</span> →{" "}
+        <span className="font-bold text-emerald-700">{Math.round(rec.stockoutProbAfter * 100)}%</span>
+      </td>
+      <td className="py-2 pr-3 font-semibold text-emerald-700">₹{rec.expectedLossAvoidedInr.toLocaleString("en-IN")}</td>
+      <td className="py-2 font-bold text-[#4f46e5]">₹{rec.benefitPerRupee.toFixed(1)}</td>
+    </tr>
+  );
+}
+
+export function PoTable({ recommendations, abcXyzMap, onSelectSku }: PoTableProps) {
+  return (
+    <section aria-label="Recommended Purchase Orders" className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
+      <div>
+        <h2 className="text-base font-bold text-slate-900">Budget-Capped Purchase Order Plan</h2>
+        <p className="text-xs text-slate-600">
+          Ranked by expected line-stop loss avoided per ₹1 spent (click any row to inspect fan chart)
+        </p>
+      </div>
+
+      {recommendations.length === 0 ? (
+        <p className="mt-4 rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm text-slate-700">
+          No purchase orders recommended within the current budget or no SKUs face stockout risk.
+        </p>
+      ) : (
+        <div className="mt-3 overflow-x-auto">
+          <table className="w-full text-left text-xs text-slate-800">
+            <thead className="border-b border-slate-200 text-slate-500">
+              <tr>
+                <th className="py-2 pr-3">SKU & Component</th>
+                <th className="py-2 pr-3">Class</th>
+                <th className="py-2 pr-3">Supplier (ETA)</th>
+                <th className="py-2 pr-3">Order Qty</th>
+                <th className="py-2 pr-3">PO Cost</th>
+                <th className="py-2 pr-3">Stockout Risk</th>
+                <th className="py-2 pr-3">Loss Avoided</th>
+                <th className="py-2">ROI / ₹1</th>
+              </tr>
+            </thead>
+            <tbody>
+              {recommendations.map((rec) => (
+                <PoRow key={rec.skuId} rec={rec} cls={abcXyzMap[rec.skuId]?.combined ?? "—"} onSelectSku={onSelectSku} />
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  );
+}
