@@ -59,6 +59,9 @@ export async function callGeminiWithTimeout(
     if (msg.includes("429")) {
       return { ok: false, reason: "Gemini 429 rate limit — deterministic fallback used" };
     }
+    if (msg.includes("503") || msg.includes("UNAVAILABLE")) {
+      return { ok: false, reason: "Gemini 503 temporary high demand — deterministic fallback used" };
+    }
     return { ok: false, reason: msg };
   } finally {
     if (timer) clearTimeout(timer);
