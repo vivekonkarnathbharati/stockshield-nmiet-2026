@@ -1,6 +1,6 @@
 "use client";
 
-import { Menu, X } from "lucide-react";
+import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { StockShieldLogo } from "@/components/StockShieldLogo";
 
 interface HeaderBarProps {
@@ -25,11 +25,12 @@ export function HeaderBar({
           <button
             type="button"
             onClick={onToggleSidebar}
-            aria-label={sidebarOpen ? "Close controls sidebar" : "Open controls sidebar"}
+            aria-label={sidebarOpen ? "Hide sidebar" : "Show sidebar"}
             aria-expanded={sidebarOpen}
-            className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 lg:hidden"
+            title={sidebarOpen ? "Hide sidebar" : "Show sidebar"}
+            className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
           >
-            {sidebarOpen ? <X className="h-4 w-4" aria-hidden="true" /> : <Menu className="h-4 w-4" aria-hidden="true" />}
+            {sidebarOpen ? <PanelLeftClose className="h-4 w-4" aria-hidden="true" /> : <PanelLeftOpen className="h-4 w-4" aria-hidden="true" />}
           </button>
           <StockShieldLogo className="h-9 w-9 shrink-0" />
           <div>

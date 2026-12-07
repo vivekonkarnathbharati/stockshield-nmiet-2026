@@ -93,7 +93,7 @@ export function StockShieldWorkspace({ initialSimulation }: { initialSimulation:
   const s = useStockShield(initialSimulation);
   const [activeTab, setActiveTab] = useState<WorkspaceTab>("simulator");
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(true);
   const { theme, onThemeChange } = useThemeMode();
   const activePresetLabel = PRESET_SCENARIOS.find((p) => p.id === s.activePresetId)?.label ?? "Custom Disruption";
 

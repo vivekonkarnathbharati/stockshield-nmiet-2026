@@ -29,7 +29,7 @@ function TopDecisionCard({ rec }: { rec?: PoRecommendation }) {
     );
   }
   return (
-    <div className="rounded-lg border border-indigo-200 bg-indigo-50/60 p-3 text-xs">
+    <div className="rounded-lg border border-indigo-200 bg-indigo-50 p-3 text-xs">
       <p className="font-bold text-indigo-950">
         Recommended Action: Order {rec.orderQty.toLocaleString("en-IN")} units of {rec.skuName}
       </p>

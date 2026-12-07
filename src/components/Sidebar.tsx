@@ -115,7 +115,7 @@ function ActionsSection({ onExportCsv, hasRecommendations, onOpenSettings, onRes
 
 export function Sidebar(props: SidebarProps) {
   return (
-    <aside aria-label="Simulation Controls Sidebar" className={`${props.open ? "block" : "hidden"} w-full shrink-0 border-b border-slate-200 bg-white p-4 lg:block lg:w-72 lg:border-b-0 lg:border-r`}>
+    <aside aria-label="Simulation Controls Sidebar" className={`${props.open ? "block" : "hidden"} w-full shrink-0 border-b border-slate-200 bg-white p-4 lg:w-72 lg:border-b-0 lg:border-r`}>
       <div className="space-y-5">
         <PresetSection activePresetId={props.activePresetId} onSelectPreset={props.onSelectPreset} />
         <ControlsSection

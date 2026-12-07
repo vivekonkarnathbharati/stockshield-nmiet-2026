@@ -16,18 +16,21 @@ export function ThreeStageStrip({ simulation }: { simulation: SimulationSummary 
       risk: `${normal.weightedRiskPct}%`,
       sub: `${normal.atRiskSkuCount} at-risk SKUs · ${fmtLakh(normal.expectedLossInr)} proxy`,
       tone: "border-slate-200 bg-white",
+      riskColor: "text-slate-900",
     },
     {
       label: "Stage 2 · Disrupted (No POs)",
       risk: `${simulation.weightedRiskBeforePct}%`,
       sub: `${simulation.atRiskSkuCount} at-risk SKUs · ${fmtLakh(simulation.expectedLossBeforeInr)} proxy`,
-      tone: "border-rose-200 bg-rose-50/40",
+      tone: "border-rose-200 bg-rose-50",
+      riskColor: "text-rose-700",
     },
     {
       label: "Stage 3 · Optimized (With POs)",
       risk: `${simulation.weightedRiskAfterPct}%`,
       sub: `${simulation.skusProtectedCount} POs funded · ${fmtLakh(simulation.expectedLossAfterInr)} proxy`,
-      tone: "border-emerald-200 bg-emerald-50/40",
+      tone: "border-emerald-200 bg-emerald-50",
+      riskColor: "text-emerald-700",
     },
   ];
 
@@ -36,7 +39,7 @@ export function ThreeStageStrip({ simulation }: { simulation: SimulationSummary 
       {stages.map((st) => (
         <div key={st.label} className={`rounded-xl border p-3 shadow-xs ${st.tone}`}>
           <p className="text-[11px] font-bold uppercase tracking-wide text-slate-600">{st.label}</p>
-          <p className="mt-1 text-lg font-bold text-slate-900">{st.risk} weighted risk</p>
+          <p className={`mt-1 font-mono text-lg font-bold ${st.riskColor}`}>{st.risk} weighted risk</p>
           <p className="mt-0.5 text-xs text-slate-600">{st.sub}</p>
         </div>
       ))}
