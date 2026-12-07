@@ -1,5 +1,5 @@
 import "server-only";
-import { GoogleGenAI } from "@google/genai";
+import { GoogleGenAI, ThinkingLevel } from "@google/genai";
 
 let cachedClient: GoogleGenAI | null = null;
 
@@ -41,7 +41,10 @@ export async function callGeminiWithTimeout(
       client.models.generateContent({
         model,
         contents: prompt,
-        ...(jsonMode ? { config: { responseMimeType: "application/json" } } : {}),
+        config: {
+          thinkingConfig: { thinkingLevel: ThinkingLevel.MINIMAL },
+          ...(jsonMode ? { responseMimeType: "application/json" } : {}),
+        },
       }),
       timeoutPromise,
     ]);
