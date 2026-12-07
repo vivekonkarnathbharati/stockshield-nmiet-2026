@@ -33,8 +33,8 @@ export function classifyAbcXyz(
   let running = 0;
 
   for (const item of sorted) {
+    const share = totalValue > 0 ? running / totalValue : 0;
     running += item.annualValueInr;
-    const share = totalValue > 0 ? running / totalValue : 1;
     const abc = getAbcClass(share);
     const xyz = getXyzClass(item.cv);
     result[item.id] = {

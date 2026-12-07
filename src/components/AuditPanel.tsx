@@ -12,6 +12,7 @@ interface AuditPanelProps {
   explanationBullets: string[];
   explanationSource: "gemini" | "template";
   simulationIterations: number;
+  skuCount: number;
   topRecommendation?: PoRecommendation;
 }
 
@@ -46,7 +47,7 @@ function TopDecisionCard({ rec, onOpenDetails }: { rec?: PoRecommendation; onOpe
 }
 
 export function AuditPanel({
-  auditLog, source, fallbackReason, explanationBullets, explanationSource, simulationIterations, topRecommendation,
+  auditLog, source, fallbackReason, explanationBullets, explanationSource, simulationIterations, skuCount, topRecommendation,
 }: AuditPanelProps) {
   const [detailsOpen, setDetailsOpen] = useState(false);
 
@@ -83,7 +84,7 @@ export function AuditPanel({
         </ul>
       </div>
       <p className="rounded bg-slate-100 px-2.5 py-1.5 text-[11px] text-slate-600">
-        {simulationIterations} seeded CRN runs · 30d horizon · 32 SKUs
+        {simulationIterations} seeded CRN runs · 30d horizon · {skuCount} SKUs
       </p>
       <AuditDetailModal
         open={detailsOpen} onClose={() => setDetailsOpen(false)}

@@ -57,7 +57,7 @@ function createInitialState(initialSimulation: SimulationSummary): WorkspaceStat
 function downloadPoCsv(recommendations: PoRecommendation[]): void {
   const esc = (v: string | number) => {
     const raw = String(v);
-    const safe = /^[=+\-@]/.test(raw) ? `'${raw}` : raw;
+    const safe = /^[\t\r=+\-@]/.test(raw) ? `'${raw}` : raw;
     return `"${safe.replace(/"/g, '""')}"`;
   };
   const header = "SKU ID,Component,Supplier,Order Qty,Total Cost (INR),ETA (Days),Expedited,Risk Before,Risk After,SKU Loss Proxy Avoided (INR)";
@@ -166,7 +166,7 @@ function buildSimpleSetters(
 }
 
 export function useStockShield(initialSimulation: SimulationSummary) {
-  const [st, setSt] = useState<WorkspaceState>(() => ({ ...createInitialState(initialSimulation), ...readUrlScenario() }));
+  const [st, setSt] = useState<WorkspaceState>(() => createInitialState(initialSimulation));
   const [loading, setLoading] = useState(false);
   const [recalculating, setRecalculating] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -174,10 +174,18 @@ export function useStockShield(initialSimulation: SimulationSummary) {
   const [csvError, setCsvError] = useState<string | null>(null);
   const syncSeq = useRef(0);
   const mounted = useRef(false);
+  const skipNextSync = useRef(false);
   const stRef = useRef(st);
   useEffect(() => {
     stRef.current = st;
   });
+
+  useEffect(() => {
+    const fromUrl = readUrlScenario();
+    if (fromUrl) {
+      queueMicrotask(() => setSt((p) => ({ ...p, ...fromUrl })));
+    }
+  }, []);
 
   useEffect(() => {
     writeUrlScenario(stRef.current);
@@ -185,6 +193,7 @@ export function useStockShield(initialSimulation: SimulationSummary) {
 
   useEffect(() => {
     if (!mounted.current) { mounted.current = true; return; }
+    if (skipNextSync.current) { skipNextSync.current = false; return; }
     const seq = ++syncSeq.current;
     const t = setTimeout(async () => {
       setRecalculating(true);
@@ -214,6 +223,7 @@ export function useStockShield(initialSimulation: SimulationSummary) {
     setLoading(false);
     if (!result.ok) return setError(result.error);
     syncSeq.current += 1;
+    skipNextSync.current = true;
     const { data } = result;
     setSt((p) => ({ ...p, activePresetId: "custom", shocks: data.shocks, auditLog: data.auditLog, source: data.source, fallbackReason: data.fallbackReason, simulation: data.simulation, explanationBullets: data.explanationBullets, explanationSource: data.explanationSource, selectedSkuId: data.simulation.recommendations[0]?.skuId ?? p.selectedSkuId }));
   }, [st]);

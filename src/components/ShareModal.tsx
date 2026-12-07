@@ -46,7 +46,7 @@ export function ShareModal({ open, onClose, scenarioLabel }: ShareModalProps) {
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/65 p-4" role="presentation">
       <div role="dialog" aria-modal="true" aria-labelledby="share-title" className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-5 shadow-lg">
         <div className="flex items-center justify-between border-b border-slate-200 pb-3">
-          <h2 id="share-title" className="text-base font-bold text-slate-900">Share Scenario</h2>
+          <h2 id="share-title" className="text-base font-bold text-slate-900">Share Preset &amp; Controls</h2>
           <button ref={closeRef} type="button" onClick={onClose} aria-label="Close share dialog" className="rounded-lg p-1 text-slate-500 hover:bg-slate-100">
             <X className="h-4 w-4" aria-hidden="true" />
           </button>

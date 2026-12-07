@@ -86,30 +86,30 @@ function FanChartSvg({
             <line x1="0" y1="0" x2="0" y2="8" stroke="rgba(244,63,94,0.22)" strokeWidth="3" />
           </pattern>
         </defs>
-        <line x1="52" y1="18" x2={w - 12} y2="18" stroke="rgba(148,163,184,0.22)" strokeWidth="1" />
-        <line x1="52" y1={(h - 10) / 2} x2={w - 12} y2={(h - 10) / 2} stroke="rgba(148,163,184,0.22)" strokeWidth="1" />
-        <line x1="52" y1={h - 24} x2={w - 12} y2={h - 24} stroke="rgba(148,163,184,0.28)" strokeWidth="1" />
-        <text x="6" y="20" fontSize="9" fill="#94a3b8">{maxVal.toLocaleString("en-IN")}</text>
-        <text x="6" y={(h - 8) / 2} fontSize="9" fill="#94a3b8">{Math.round(maxVal / 2).toLocaleString("en-IN")}</text>
-        <text x="6" y={h - 22} fontSize="9" fill="#94a3b8">0</text>
+        <line x1="52" y1="18" x2={w - 12} y2="18" stroke="var(--chart-grid)" strokeWidth="1" />
+        <line x1="52" y1={(h - 10) / 2} x2={w - 12} y2={(h - 10) / 2} stroke="var(--chart-grid)" strokeWidth="1" />
+        <line x1="52" y1={h - 24} x2={w - 12} y2={h - 24} stroke="var(--chart-grid)" strokeWidth="1" />
+        <text x="6" y="20" fontSize="11" fill="var(--chart-axis)">{maxVal.toLocaleString("en-IN")}</text>
+        <text x="6" y={(h - 8) / 2} fontSize="11" fill="var(--chart-axis)">{Math.round(maxVal / 2).toLocaleString("en-IN")}</text>
+        <text x="6" y={h - 22} fontSize="11" fill="var(--chart-axis)">0</text>
         <rect x="52" y={ssY} width={w - 64} height={Math.max(0, h - 24 - ssY)} fill="url(#danger-hatch)" />
-        <line x1="52" y1={ssY} x2={w - 12} y2={ssY} stroke="#f43f5e" strokeDasharray="4 3" strokeWidth="1" />
-        <text x="56" y={Math.max(12, ssY - 4)} fontSize="9" fill="#f43f5e">Safety stock ({safetyStock})</text>
+        <line x1="52" y1={ssY} x2={w - 12} y2={ssY} stroke="var(--chart-safety)" strokeDasharray="4 3" strokeWidth="1" />
+        <text x="56" y={Math.max(14, ssY - 4)} fontSize="11" fill="var(--chart-safety)">Safety stock ({safetyStock})</text>
         {etaX !== null && (
           <>
-            <line x1={etaX} y1="12" x2={etaX} y2={h - 24} stroke="#4f46e5" strokeDasharray="3 3" strokeWidth="1.5" />
-            <text x={Math.min(w - 95, etaX + 4)} y="22" fontSize="9" fontWeight="bold" fill="#818cf8">PO arrives (Day {etaDay})</text>
+            <line x1={etaX} y1="12" x2={etaX} y2={h - 24} stroke="var(--chart-eta)" strokeDasharray="3 3" strokeWidth="1.5" />
+            <text x={Math.min(w - 115, etaX + 4)} y="22" fontSize="11" fontWeight="bold" fill="var(--chart-eta)">PO arrives (Day {etaDay})</text>
           </>
         )}
-        <polygon points={buildBandPolygon(skuResult.bandsAfter, maxVal, w, h)} fill="rgba(6, 182, 212, 0.18)" />
-        <polyline fill="none" stroke="#f59e0b" strokeWidth="2" strokeDasharray="5 3" points={buildPolyline(skuResult.bandsBefore, "p50", maxVal, w, h)} />
-        <polyline fill="none" stroke="#06b6d4" strokeWidth="2.5" points={buildPolyline(skuResult.bandsAfter, "p50", maxVal, w, h)} />
-        <text x="52" y={h - 6} fontSize="9" fill="#94a3b8">Day 1</text>
-        <text x={w - 42} y={h - 6} fontSize="9" fill="#94a3b8">Day 30</text>
+        <polygon points={buildBandPolygon(skuResult.bandsAfter, maxVal, w, h)} fill="var(--chart-with-po-band)" />
+        <polyline fill="none" stroke="var(--chart-without-po)" strokeWidth="2" strokeDasharray="5 3" points={buildPolyline(skuResult.bandsBefore, "p50", maxVal, w, h)} />
+        <polyline fill="none" stroke="var(--chart-with-po)" strokeWidth="2.5" points={buildPolyline(skuResult.bandsAfter, "p50", maxVal, w, h)} />
+        <text x="52" y={h - 6} fontSize="11" fill="var(--chart-axis)">Day 1</text>
+        <text x={w - 46} y={h - 6} fontSize="11" fill="var(--chart-axis)">Day 30</text>
       </svg>
       <figcaption className="mt-2 flex flex-wrap gap-4 text-xs text-slate-600">
-        <span><strong className="text-[#06b6d4]">Solid Cyan:</strong> With PO (P50 + P10–P90 band)</span>
-        <span><strong className="text-[#f59e0b]">Dashed Amber:</strong> Without PO (P50)</span>
+        <span><strong style={{ color: "var(--chart-with-po)" }}>Solid Line:</strong> With PO (P50 + P10–P90 band)</span>
+        <span><strong style={{ color: "var(--chart-without-po)" }}>Dashed Line:</strong> Without PO (P50)</span>
         <span><strong>Hatched Area:</strong> Below safety stock</span>
       </figcaption>
     </figure>

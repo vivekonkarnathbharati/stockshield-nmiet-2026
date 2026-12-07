@@ -38,7 +38,7 @@ Using an **"AI Proposes, App Decides"** architecture:
 | **Intelligent Logical Decision-Making** | ABC-XYZ matrix, EOQ, Safety Stock, ROP, seeded CRN Monte Carlo, greedy PO optimizer | `src/lib/engine/*.ts` |
 | **AI Where It Adds Genuine Value** | Gemini shock extraction + isolated executive trade-off brief with deterministic fallbacks | `src/lib/ai/*.ts`, `src/app/api/analyze/route.ts` |
 | **Security & Responsible Implementation** | Server-only API key, `20 KB` body cap (`413`), IP rate limiter, validator & quote verification | `src/lib/security/*.ts`, `next.config.ts` |
-| **Code Quality & Testing** | ESLint enforced (`complexity <= 15`, `max-lines <= 250`), 26 Vitest/RTL tests across 7 test files + live smoke script | `eslint.config.mjs`, `src/__tests__/*`, `scripts/smoke.ts` |
+| **Code Quality & Testing** | ESLint enforced (`complexity <= 15`, `max-lines <= 250`), 27 Vitest/RTL tests across 7 test files + live smoke script | `eslint.config.mjs`, `src/__tests__/*`, `scripts/smoke.ts` |
 
 ---
 
@@ -65,7 +65,7 @@ flowchart LR
    - **Safety Stock:** $Z \cdot \sigma_d \cdot \sqrt{L}$ ($Z \in \{1.282, 1.645, 2.326\}$ for `90% / 95% / 99%`)
    - **Reorder Point:** $(\mu_d \cdot L) + SS$
 3. **Seeded CRN Monte Carlo (`monteCarlo.ts`):** Uses `mulberry32` and Common Random Numbers (`500` runs over a 30-day horizon; POs with lead time > 30 days never receive credit inside the 30-day window). With shared draws and identical receipt rules, increasing on-hand stock never raises stockout probability.
-4. **Budget-Capped PO Optimizer (`knapsack.ts`):** Uses a **greedy risk-reduction-per-₹ heuristic** evaluating up to 3 candidate PO tiers per SKU (`7-day cover`, `0.5× EOQ`, `1× EOQ`) and selecting at most one PO per SKU sorted by `expectedLossAvoidedInr / totalCostInr` within the working-capital budget cap.
+4. **Budget-Capped PO Optimizer (`knapsack.ts`):** Uses a **greedy risk-reduction-per-₹ heuristic** evaluating up to 5 candidate PO tiers per SKU (`3-day cover`, `7-day cover`, `0.5× EOQ`, `1× EOQ`, and `service-level ROP target`) plus expedited tiers, and selecting at most one PO per SKU sorted by `expectedLossAvoidedInr / totalCostInr` within the working-capital budget cap.
 
 ---
 
@@ -100,9 +100,9 @@ src/
 ├── data/{presets.ts,skus.ts}
 ├── hooks/useStockShield.ts
 ├── lib/
-│   ├── ai/{client.ts,explainer.ts,parser.ts}
-│   ├── engine/{abcXyz.ts,inventoryMath.ts,knapsack.ts,monteCarlo.ts}
-│   ├── security/{bodyLimit.ts,rateLimit.ts,validator.ts}
+│   ├── ai/{client.ts,explainer.ts,parser.ts,template.ts}
+│   ├── engine/{abcXyz.ts,csvImport.ts,inventoryMath.ts,knapsack.ts,monteCarlo.ts}
+│   ├── security/{bodyLimit.ts,rateLimit.ts,simParams.ts,validator.ts}
 │   └── types.ts
 └── __tests__/*.test.{ts,tsx}
 ```

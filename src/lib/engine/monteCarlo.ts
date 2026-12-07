@@ -62,11 +62,14 @@ export interface MonteCarloInput {
   demandMatrix: Float64Array;
   iterations: number;
   effectiveLeadTimeDays: number;
+  inTransitEtaDays?: number;
   extraOrderQty: number;
+  skipBands?: boolean;
 }
 
 export interface MonteCarloOutput {
   stockoutProb: number;
+  expectedStockoutDays: number;
   expectedLossInr: number;
   bands: DailyBand[];
 }
@@ -76,12 +79,11 @@ export interface MonteCarloOutput {
  * Higher starting stock or extraOrderQty monotonically reduces or holds stockout risk.
  */
 export function runMonteCarloWithMatrix(input: MonteCarloInput): MonteCarloOutput {
-  const { sku, demandMatrix, iterations, effectiveLeadTimeDays, extraOrderQty } =
-    input;
-  const dailySnapshots: Float64Array[] = Array.from(
-    { length: HORIZON_DAYS },
-    () => new Float64Array(iterations)
-  );
+  const { sku, demandMatrix, iterations, effectiveLeadTimeDays, extraOrderQty, skipBands } = input;
+  const onOrderEta = input.inTransitEtaDays ?? sku.onOrderEtaDays;
+  const dailySnapshots: Float64Array[] | null = skipBands
+    ? null
+    : Array.from({ length: HORIZON_DAYS }, () => new Float64Array(iterations));
   let stockoutRuns = 0;
   let totalStockoutDays = 0;
 
@@ -92,19 +94,10 @@ export function runMonteCarloWithMatrix(input: MonteCarloInput): MonteCarloOutpu
 
     for (let day = 0; day < HORIZON_DAYS; day++) {
       const dayNumber = day + 1;
-      if (
-        sku.onOrderQty > 0 &&
-        sku.onOrderEtaDays <= HORIZON_DAYS &&
-        dayNumber === sku.onOrderEtaDays
-      ) {
+      if (sku.onOrderQty > 0 && onOrderEta <= HORIZON_DAYS && dayNumber === onOrderEta) {
         stock += sku.onOrderQty;
       }
-      // PO receipt occurs at start of effectiveLeadTimeDays (only if within 30-day horizon).
-      if (
-        extraOrderQty > 0 &&
-        effectiveLeadTimeDays <= HORIZON_DAYS &&
-        dayNumber === effectiveLeadTimeDays
-      ) {
+      if (extraOrderQty > 0 && effectiveLeadTimeDays <= HORIZON_DAYS && dayNumber === effectiveLeadTimeDays) {
         stock += extraOrderQty;
       }
       stock -= demandMatrix[offset + day];
@@ -113,26 +106,22 @@ export function runMonteCarloWithMatrix(input: MonteCarloInput): MonteCarloOutpu
         totalStockoutDays += 1;
         stock = 0;
       }
-      dailySnapshots[day][run] = stock;
+      if (dailySnapshots) dailySnapshots[day][run] = stock;
     }
 
     if (hadStockout) stockoutRuns += 1;
   }
 
-  const bands: DailyBand[] = dailySnapshots.map((arr, idx) => {
-    const sorted = Float64Array.from(arr).sort();
-    return {
-      day: idx + 1,
-      p10: percentile(sorted, 0.1),
-      p50: percentile(sorted, 0.5),
-      p90: percentile(sorted, 0.9),
-    };
-  });
+  const bands: DailyBand[] = dailySnapshots
+    ? dailySnapshots.map((arr, idx) => {
+        const sorted = Float64Array.from(arr).sort();
+        return { day: idx + 1, p10: percentile(sorted, 0.1), p50: percentile(sorted, 0.5), p90: percentile(sorted, 0.9) };
+      })
+    : [];
 
   const stockoutProb = Number((stockoutRuns / iterations).toFixed(4));
-  const expectedLossInr = Math.round(
-    (totalStockoutDays / iterations) * sku.lineStopCostPerDayInr
-  );
+  const expectedStockoutDays = Number((totalStockoutDays / iterations).toFixed(1));
+  const expectedLossInr = Math.round((totalStockoutDays / iterations) * sku.lineStopCostPerDayInr);
 
-  return { stockoutProb, expectedLossInr, bands };
+  return { stockoutProb, expectedStockoutDays, expectedLossInr, bands };
 }

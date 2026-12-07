@@ -36,12 +36,12 @@ export function ImpactStrip({ simulation }: { simulation: SimulationSummary }) {
         title="Criticality-Weighted Risk"
         value={
           <>
-            <span>{simulation.weightedRiskBeforePct}%</span>
+            <span className="font-mono text-rose-700">{simulation.weightedRiskBeforePct}%</span>
             <span className="mx-2 text-slate-400" aria-hidden="true">→</span>
-            <span className="text-emerald-700">{simulation.weightedRiskAfterPct}%</span>
+            <span className="font-mono text-emerald-700">{simulation.weightedRiskAfterPct}%</span>
           </>
         }
-        sub={`${simulation.simulationIterations}-run CRN 30-day stockout risk weighted by criticality`}
+        sub={`Weighted stockout days: ${simulation.expectedStockoutDaysBefore ?? 0}d → ${simulation.expectedStockoutDaysAfter ?? 0}d (${simulation.simulationIterations} runs)`}
       />
       <KpiCard
         title="SKU-Level Loss Proxy Avoided"

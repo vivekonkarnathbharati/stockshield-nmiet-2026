@@ -9,19 +9,20 @@ import type { SimulationSummary } from "@/lib/types";
 export async function generateTradeoffBrief(
   summary: SimulationSummary
 ): Promise<{ bullets: string[]; source: "gemini" | "template" }> {
-  const topNames = summary.recommendations
+  const topIds = summary.recommendations
     .slice(0, 3)
     .map(
       (r) =>
-        `${r.skuName} (qty ${r.orderQty}, cost ${formatInr(r.totalCostInr)}, proxy loss avoided ${formatInr(r.expectedLossAvoidedInr)})`
+        `${r.skuId} (qty ${r.orderQty}, cost ${formatInr(r.totalCostInr)}, proxy loss avoided ${formatInr(r.expectedLossAvoidedInr)})`
     )
     .join("; ");
 
   const prompt = `Summarize this MSME inventory simulation in exactly 3 concise bullet points (plain text, one per line, no markdown asterisks):
 - Weighted risk before: ${summary.weightedRiskBeforePct}%, after: ${summary.weightedRiskAfterPct}%
+- Weighted stockout days before: ${summary.expectedStockoutDaysBefore ?? 0}d, after: ${summary.expectedStockoutDaysAfter ?? 0}d
 - SKU-level proxy loss before: ${formatInr(summary.expectedLossBeforeInr)}, avoided: ${formatInr(summary.expectedLossAvoidedInr)}
 - Capital used: ${formatInr(summary.capitalUsedInr)} / ${formatInr(summary.budgetInr)}
-- Top POs: ${topNames || "None"}`;
+- Top POs: ${topIds || "None"}`;
 
   const res = await callGeminiWithTimeout(prompt, 5000);
   if (!res.ok) {

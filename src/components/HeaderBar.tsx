@@ -27,6 +27,7 @@ export function HeaderBar({
             onClick={onToggleSidebar}
             aria-label={sidebarOpen ? "Hide sidebar" : "Show sidebar"}
             aria-expanded={sidebarOpen}
+            aria-controls="controls-sidebar"
             title={sidebarOpen ? "Hide sidebar" : "Show sidebar"}
             className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
           >

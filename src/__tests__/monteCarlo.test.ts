@@ -68,4 +68,19 @@ describe("monteCarlo", () => {
 
     expect(day30Po.bands[29].p50).toBeGreaterThan(noPo.bands[29].p50);
   });
+
+  it("applies added supplier delay to in-transit onOrderEtaDays and reports expectedStockoutDays", () => {
+    const sku = { ...SKUS[0], currentStock: 2500, onOrderQty: 3000, onOrderEtaDays: 4 };
+    const seed = hashSkuSeed(sku.id, 333);
+    const matrix = generateDemandMatrix(sku.dailyDemandMean, sku.dailyDemandStd, 200, seed);
+
+    const normal = runMonteCarloWithMatrix({
+      sku, demandMatrix: matrix, iterations: 200, effectiveLeadTimeDays: 16, inTransitEtaDays: 4, extraOrderQty: 0,
+    });
+    const delayed = runMonteCarloWithMatrix({
+      sku, demandMatrix: matrix, iterations: 200, effectiveLeadTimeDays: 16, inTransitEtaDays: 16, extraOrderQty: 0,
+    });
+
+    expect(delayed.expectedStockoutDays).toBeGreaterThan(normal.expectedStockoutDays);
+  });
 });

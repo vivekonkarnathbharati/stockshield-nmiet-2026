@@ -35,9 +35,14 @@ function PoRow({ rank, rec, cls, onSelectSku }: { rank: number; rec: PoRecommend
           <div className="h-2 w-14 overflow-hidden rounded-full bg-slate-200" aria-hidden="true">
             <div style={{ width: `${Math.round(rec.stockoutProbAfter * 100)}%` }} className="h-full bg-[#4f46e5]" />
           </div>
-          <span>
+          <span className="font-mono">
             <span className="text-rose-700">{Math.round(rec.stockoutProbBefore * 100)}%</span> →{" "}
             <span className="font-bold text-emerald-700">{Math.round(rec.stockoutProbAfter * 100)}%</span>
+            {rec.expectedStockoutDaysBefore !== undefined && rec.expectedStockoutDaysAfter !== undefined && (
+              <span className="ml-1.5 text-[11px] text-slate-500">
+                ({rec.expectedStockoutDaysBefore}d→{rec.expectedStockoutDaysAfter}d)
+              </span>
+            )}
           </span>
         </div>
       </td>

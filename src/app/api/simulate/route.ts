@@ -1,20 +1,10 @@
 import { NextResponse } from "next/server";
-import { SKUS } from "@/data/skus";
 import { buildTemplateBullets } from "@/lib/ai/template";
-import { sanitizeCustomSkus } from "@/lib/engine/csvImport";
 import { runSimulationAndOptimize } from "@/lib/engine/knapsack";
 import { readBoundedJson } from "@/lib/security/bodyLimit";
 import { checkRateLimit } from "@/lib/security/rateLimit";
+import { extractSimParams, getClientIp, NO_STORE } from "@/lib/security/simParams";
 import { validateStructuredShocks } from "@/lib/security/validator";
-import type { ServiceLevel } from "@/lib/types";
-
-const VALID_SERVICE_LEVELS = new Set<number>([90, 95, 99]);
-const NO_STORE = { "Cache-Control": "no-store" };
-
-function getClientIp(req: Request): string {
-  const fwd = req.headers.get("x-forwarded-for");
-  return fwd ? fwd.split(",")[0].trim() : "local";
-}
 
 export async function POST(req: Request) {
   if (!checkRateLimit(getClientIp(req))) {
@@ -29,34 +19,18 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: body.error }, { status: body.status, headers: NO_STORE });
   }
 
-  const budgetRaw = body.data.budgetInr;
-  const budgetInr =
-    typeof budgetRaw === "number" && Number.isFinite(budgetRaw)
-      ? Math.min(2_000_000, Math.max(0, budgetRaw))
-      : 150_000;
-
-  const slRaw = body.data.serviceLevel;
-  const serviceLevel: ServiceLevel =
-    typeof slRaw === "number" && VALID_SERVICE_LEVELS.has(slRaw)
-      ? (slRaw as ServiceLevel)
-      : 95;
-
-  const allowExpedited = Boolean(body.data.allowExpedited);
-  const iterations = typeof body.data.iterations === "number" ? body.data.iterations : undefined;
-  const expeditedEtaDays = typeof body.data.expeditedEtaDays === "number" ? body.data.expeditedEtaDays : undefined;
-  const expeditedPremiumPct = typeof body.data.expeditedPremiumPct === "number" ? body.data.expeditedPremiumPct : undefined;
-  const activeSkus = sanitizeCustomSkus(body.data.customSkus) ?? SKUS;
+  const p = extractSimParams(body.data);
   const rawShocks = Array.isArray(body.data.shocks) ? body.data.shocks : [];
-  const validated = validateStructuredShocks(rawShocks, activeSkus.map((s) => s.id));
+  const validated = validateStructuredShocks(rawShocks, p.activeSkus.map((s) => s.id));
   const simulation = runSimulationAndOptimize({
-    skus: activeSkus,
+    skus: p.activeSkus,
     shocks: validated.shocks,
-    serviceLevel,
-    budgetInr,
-    allowExpedited,
-    expeditedEtaDays,
-    expeditedPremiumPct,
-    iterations,
+    serviceLevel: p.serviceLevel,
+    budgetInr: p.budgetInr,
+    allowExpedited: p.allowExpedited,
+    expeditedEtaDays: p.expeditedEtaDays,
+    expeditedPremiumPct: p.expeditedPremiumPct,
+    iterations: p.iterations,
   });
 
   return NextResponse.json(

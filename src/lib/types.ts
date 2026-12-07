@@ -89,6 +89,8 @@ export interface SkuSimulation {
   skuId: string;
   stockoutProbBefore: number;
   stockoutProbAfter: number;
+  expectedStockoutDaysBefore?: number;
+  expectedStockoutDaysAfter?: number;
   expectedLossBeforeInr: number;
   expectedLossAfterInr: number;
   bandsBefore: DailyBand[];
@@ -106,6 +108,8 @@ export interface PoRecommendation {
   isExpedited: boolean;
   stockoutProbBefore: number;
   stockoutProbAfter: number;
+  expectedStockoutDaysBefore?: number;
+  expectedStockoutDaysAfter?: number;
   expectedLossAvoidedInr: number;
   benefitPerRupee: number;
 }
@@ -123,6 +127,8 @@ export interface SimulationSummary {
   baselineNormal?: NormalBaseline;
   weightedRiskBeforePct: number;
   weightedRiskAfterPct: number;
+  expectedStockoutDaysBefore?: number;
+  expectedStockoutDaysAfter?: number;
   expectedLossBeforeInr: number;
   expectedLossAfterInr: number;
   expectedLossAvoidedInr: number;

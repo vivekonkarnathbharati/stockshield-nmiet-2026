@@ -47,7 +47,8 @@ function SimulatorTabView({ s }: { s: ReturnType<typeof useStockShield> }) {
         <AuditPanel
           auditLog={s.auditLog} source={s.source} fallbackReason={s.fallbackReason}
           explanationBullets={s.explanationBullets} explanationSource={s.explanationSource}
-          simulationIterations={s.simulation.simulationIterations} topRecommendation={s.simulation.recommendations[0]}
+          simulationIterations={s.simulation.simulationIterations} skuCount={s.activeSkus.length}
+          topRecommendation={s.simulation.recommendations[0]}
         />
       </div>
       <PoTable
@@ -59,10 +60,13 @@ function SimulatorTabView({ s }: { s: ReturnType<typeof useStockShield> }) {
   );
 }
 
-function WorkspaceTabBar({ activeTab, onSelect }: { activeTab: WorkspaceTab; onSelect: (t: WorkspaceTab) => void }) {
+function WorkspaceTabBar({ activeTab, onSelect, skuCount }: { activeTab: WorkspaceTab; onSelect: (t: WorkspaceTab) => void; skuCount: number }) {
+  const tabs: Array<{ id: WorkspaceTab; label: string }> = [
+    TABS[0], TABS[1], { id: "catalog", label: `${skuCount}-SKU Catalog & Exposure` },
+  ];
   return (
     <div aria-label="Workspace Views" className="flex flex-wrap gap-2 border-b border-slate-200 pb-2" role="tablist">
-      {TABS.map((tab) => (
+      {tabs.map((tab) => (
         <button
           key={tab.id} id={`tab-${tab.id}`} type="button" role="tab"
           aria-selected={activeTab === tab.id} aria-controls={`panel-${tab.id}`} onClick={() => onSelect(tab.id)}
@@ -119,12 +123,22 @@ function WorkspaceModals(props: {
   );
 }
 
+function useResponsiveSidebar() {
+  const [sidebarOpen, setSidebarOpen] = useState(true);
+  useEffect(() => {
+    if (typeof window !== "undefined" && window.innerWidth < 1024) {
+      queueMicrotask(() => setSidebarOpen(false));
+    }
+  }, []);
+  return [sidebarOpen, setSidebarOpen] as const;
+}
+
 export function StockShieldWorkspace({ initialSimulation }: { initialSimulation: SimulationSummary }) {
   const s = useStockShield(initialSimulation);
   const [activeTab, setActiveTab] = useState<WorkspaceTab>("simulator");
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
-  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [sidebarOpen, setSidebarOpen] = useResponsiveSidebar();
   const { theme, onThemeChange } = useThemeMode();
   const activePresetLabel = PRESET_SCENARIOS.find((p) => p.id === s.activePresetId)?.label ?? "Custom Disruption";
 
@@ -134,7 +148,7 @@ export function StockShieldWorkspace({ initialSimulation }: { initialSimulation:
   };
 
   return (
-    <div className={`${theme === "dark" ? "theme-dark" : ""} flex min-h-screen w-full flex-col bg-slate-50 text-slate-900`}>
+    <div className="flex min-h-screen w-full flex-col bg-slate-50 text-slate-900">
       <HeaderBar
         sidebarOpen={sidebarOpen} onToggleSidebar={() => setSidebarOpen((p) => !p)}
         recalculating={s.recalculating} simIterations={s.simIterations} activePresetLabel={activePresetLabel}
@@ -155,7 +169,7 @@ export function StockShieldWorkspace({ initialSimulation }: { initialSimulation:
           </div>
           {s.simError && <p role="alert" className="rounded-lg border border-rose-300 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-800">{s.simError} (showing previous result)</p>}
           <ImpactStrip simulation={s.simulation} />
-          <WorkspaceTabBar activeTab={activeTab} onSelect={setActiveTab} />
+          <WorkspaceTabBar activeTab={activeTab} onSelect={setActiveTab} skuCount={s.activeSkus.length} />
           <div id={`panel-${activeTab}`} role="tabpanel" aria-labelledby={`tab-${activeTab}`}>
             {activeTab === "simulator" && <SimulatorTabView s={s} />}
             {activeTab === "matrix" && <PortfolioMatrixTab skus={s.activeSkus} simulation={s.simulation} onInspectSku={handleInspectSku} />}

@@ -1,42 +1,15 @@
 import { NextResponse } from "next/server";
-import { SKUS } from "@/data/skus";
 import { generateTradeoffBrief } from "@/lib/ai/explainer";
+import { parseDisruptionMessage, parseWithDeterministicFallback } from "@/lib/ai/parser";
 import { buildTemplateBullets } from "@/lib/ai/template";
-import { parseDisruptionMessage } from "@/lib/ai/parser";
-import { sanitizeCustomSkus } from "@/lib/engine/csvImport";
 import { runSimulationAndOptimize } from "@/lib/engine/knapsack";
 import { readBoundedJson } from "@/lib/security/bodyLimit";
 import { checkRateLimit } from "@/lib/security/rateLimit";
-import {
-  hasPromptInjection,
-  validateProposedShocks,
-} from "@/lib/security/validator";
-import type { AnalyzeResponse, ServiceLevel } from "@/lib/types";
+import { extractSimParams, getClientIp, NO_STORE } from "@/lib/security/simParams";
+import { hasPromptInjection, validateProposedShocks } from "@/lib/security/validator";
+import type { AnalyzeResponse } from "@/lib/types";
 
-const VALID_SERVICE_LEVELS = new Set<number>([90, 95, 99]);
-const NO_STORE = { "Cache-Control": "no-store" };
-
-function getClientIp(req: Request): string {
-  const fwd = req.headers.get("x-forwarded-for");
-  return fwd ? fwd.split(",")[0].trim() : "local";
-}
-
-function extractSimParams(data: Record<string, unknown>) {
-  const budgetRaw = data.budgetInr;
-  const budgetInr =
-    typeof budgetRaw === "number" && Number.isFinite(budgetRaw)
-      ? Math.min(2_000_000, Math.max(0, budgetRaw))
-      : 150_000;
-  const slRaw = data.serviceLevel;
-  const serviceLevel: ServiceLevel =
-    typeof slRaw === "number" && VALID_SERVICE_LEVELS.has(slRaw) ? (slRaw as ServiceLevel) : 95;
-  const allowExpedited = Boolean(data.allowExpedited);
-  const iterations = typeof data.iterations === "number" ? data.iterations : undefined;
-  const expeditedEtaDays = typeof data.expeditedEtaDays === "number" ? data.expeditedEtaDays : undefined;
-  const expeditedPremiumPct = typeof data.expeditedPremiumPct === "number" ? data.expeditedPremiumPct : undefined;
-  const activeSkus = sanitizeCustomSkus(data.customSkus) ?? SKUS;
-  return { budgetInr, serviceLevel, allowExpedited, expeditedEtaDays, expeditedPremiumPct, iterations, activeSkus };
-}
+export const maxDuration = 30;
 
 export async function POST(req: Request) {
   if (!checkRateLimit(getClientIp(req))) {
@@ -54,20 +27,27 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Suspicious instructions detected. Please submit a clean disruption message." }, { status: 400, headers: NO_STORE });
   }
 
-  const { budgetInr, serviceLevel, allowExpedited, expeditedEtaDays, expeditedPremiumPct, iterations, activeSkus } = extractSimParams(body.data);
+  const p = extractSimParams(body.data);
+  const skuIds = p.activeSkus.map((s) => s.id);
   const parsed = await parseDisruptionMessage(message);
-  const validated = validateProposedShocks(parsed.rawShocks, message, activeSkus.map((s) => s.id));
-  const simulation = runSimulationAndOptimize({
-    skus: activeSkus, shocks: validated.shocks, serviceLevel, budgetInr,
-    allowExpedited, expeditedEtaDays, expeditedPremiumPct, iterations,
-  });
-  const brief = parsed.source === "gemini"
-    ? await generateTradeoffBrief(simulation)
-    : { bullets: buildTemplateBullets(simulation), source: "template" as const };
+  let validated = validateProposedShocks(parsed.rawShocks, message, skuIds);
+  let source = parsed.source;
+  let fallbackReason = parsed.fallbackReason;
 
-  const payload: AnalyzeResponse = {
-    shocks: validated.shocks, auditLog: validated.auditLog, source: parsed.source, fallbackReason: parsed.fallbackReason,
-    simulation, explanationBullets: brief.bullets, explanationSource: brief.source,
-  };
+  if (validated.shocks.length === 0 && parsed.source === "gemini") {
+    const fb = validateProposedShocks(parseWithDeterministicFallback(message), message, skuIds);
+    if (fb.shocks.length > 0) {
+      validated = fb;
+      source = "fallback";
+      fallbackReason = "Gemini yielded 0 valid shocks — deterministic fallback used";
+    }
+  }
+  const auditLog = validated.auditLog.length > 0 ? validated.auditLog : [{ target: "SYSTEM", proposed: "none", status: "rejected" as const, reason: "No actionable disruption matched." }];
+  const simulation = runSimulationAndOptimize({
+    skus: p.activeSkus, shocks: validated.shocks, serviceLevel: p.serviceLevel, budgetInr: p.budgetInr,
+    allowExpedited: p.allowExpedited, expeditedEtaDays: p.expeditedEtaDays, expeditedPremiumPct: p.expeditedPremiumPct, iterations: p.iterations,
+  });
+  const brief = source === "gemini" ? await generateTradeoffBrief(simulation) : { bullets: buildTemplateBullets(simulation), source: "template" as const };
+  const payload: AnalyzeResponse = { shocks: validated.shocks, auditLog, source, fallbackReason, simulation, explanationBullets: brief.bullets, explanationSource: brief.source };
   return NextResponse.json(payload, { status: 200, headers: NO_STORE });
 }

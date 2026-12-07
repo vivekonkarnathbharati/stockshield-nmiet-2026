@@ -57,7 +57,7 @@ export function DisruptionPanel(props: DisruptionPanelProps) {
             voiceLang={props.voiceLang}
             onVoiceLangChange={props.onVoiceLangChange}
             onTranscriptAppend={(t) => props.onMessageChange(props.message ? `${props.message.trim()} ${t}` : t)}
-            onAttachFileText={(txt) => props.onMessageChange(txt.slice(0, 20_000))}
+            onAttachFileText={(txt) => props.onMessageChange(txt.slice(0, 6_000))}
             onClearMessage={() => props.onMessageChange("")}
             onLoadExample={props.onLoadExample}
             charCount={props.message.length}

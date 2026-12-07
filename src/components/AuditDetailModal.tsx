@@ -35,16 +35,20 @@ function AuditBriefSection({ explanationBullets, explanationSource }: { explanat
 
 export function AuditDetailModal(props: AuditDetailModalProps) {
   const closeRef = useRef<HTMLButtonElement>(null);
+  const { open, onClose } = props;
 
   useEffect(() => {
-    if (!props.open) return;
-    closeRef.current?.focus();
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") props.onClose(); };
+    if (open) closeRef.current?.focus();
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [props.open, props]);
+  }, [open, onClose]);
 
-  if (!props.open) return null;
+  if (!open) return null;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/65 p-4" role="presentation">

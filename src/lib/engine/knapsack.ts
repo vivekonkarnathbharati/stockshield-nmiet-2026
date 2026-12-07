@@ -26,37 +26,42 @@ export interface OptimizeInput {
 
 interface CandidatePo {
   sku: SkuItem;
+  demandMatrix: Float64Array;
+  inTransitEtaDays: number;
   etaDays: number;
   isExpedited: boolean;
   orderQty: number;
   totalCostInr: number;
   probBefore: number;
   probAfter: number;
+  daysBefore: number;
+  daysAfter: number;
   lossAfterInr: number;
   lossAvoidedInr: number;
   benefitPerRupee: number;
-  bandsAfter: SkuSimulation["bandsAfter"];
 }
 
 function evalTier(
-  sku: SkuItem, demandMatrix: Float64Array, iterations: number, etaDays: number,
-  orderQty: number, costMult: number, isExpedited: boolean, probBefore: number, lossBeforeInr: number
+  sku: SkuItem, demandMatrix: Float64Array, iterations: number, inTransitEtaDays: number, etaDays: number,
+  orderQty: number, costMult: number, isExpedited: boolean, probBefore: number, daysBefore: number, lossBeforeInr: number
 ): CandidatePo | null {
   const totalCostInr = Math.round(orderQty * sku.unitCostInr * costMult);
   if (totalCostInr <= 0) return null;
-  const afterSim = runMonteCarloWithMatrix({ sku, demandMatrix, iterations, effectiveLeadTimeDays: etaDays, extraOrderQty: orderQty });
+  const afterSim = runMonteCarloWithMatrix({
+    sku, demandMatrix, iterations, effectiveLeadTimeDays: etaDays, inTransitEtaDays, extraOrderQty: orderQty, skipBands: true,
+  });
   const lossAvoidedInr = Math.max(0, lossBeforeInr - afterSim.expectedLossInr);
   if (lossAvoidedInr <= 0) return null;
   return {
-    sku, etaDays, isExpedited, orderQty, totalCostInr, probBefore,
-    probAfter: afterSim.stockoutProb, lossAfterInr: afterSim.expectedLossInr,
-    lossAvoidedInr, benefitPerRupee: lossAvoidedInr / totalCostInr, bandsAfter: afterSim.bands,
+    sku, demandMatrix, inTransitEtaDays, etaDays, isExpedited, orderQty, totalCostInr, probBefore,
+    probAfter: afterSim.stockoutProb, daysBefore, daysAfter: afterSim.expectedStockoutDays,
+    lossAfterInr: afterSim.expectedLossInr, lossAvoidedInr, benefitPerRupee: lossAvoidedInr / totalCostInr,
   };
 }
 
 function buildCandidates(
   sku: SkuItem, metrics: InventoryMetrics, demandMatrix: Float64Array, iterations: number,
-  probBefore: number, lossBeforeInr: number, input: OptimizeInput
+  inTransitEtaDays: number, probBefore: number, daysBefore: number, lossBeforeInr: number, input: OptimizeInput
 ): CandidatePo[] {
   if (probBefore <= 0) return [];
   const threeDay = Math.max(1, Math.round(metrics.effectiveDailyDemand * 3));
@@ -67,14 +72,14 @@ function buildCandidates(
   const list: CandidatePo[] = [];
 
   for (const qty of tiers) {
-    const c = evalTier(sku, demandMatrix, iterations, metrics.effectiveLeadTimeDays, qty, 1, false, probBefore, lossBeforeInr);
+    const c = evalTier(sku, demandMatrix, iterations, inTransitEtaDays, metrics.effectiveLeadTimeDays, qty, 1, false, probBefore, daysBefore, lossBeforeInr);
     if (c) list.push(c);
   }
   const expEta = Math.min(5, Math.max(2, Math.round(input.expeditedEtaDays ?? 3)));
   const expMult = 1 + Math.min(40, Math.max(15, input.expeditedPremiumPct ?? 25)) / 100;
   if (input.allowExpedited && metrics.effectiveLeadTimeDays > expEta) {
-    for (const qty of [sevenDay, halfEoq]) {
-      const c = evalTier(sku, demandMatrix, iterations, expEta, qty, expMult, true, probBefore, lossBeforeInr);
+    for (const qty of [threeDay, sevenDay, halfEoq]) {
+      const c = evalTier(sku, demandMatrix, iterations, inTransitEtaDays, expEta, qty, expMult, true, probBefore, daysBefore, lossBeforeInr);
       if (c) list.push(c);
     }
   }
@@ -90,7 +95,7 @@ function computeNormalBaseline(skus: readonly SkuItem[], serviceLevel: ServiceLe
   for (const sku of skus) {
     const m = computeInventoryMetrics(sku, [], serviceLevel);
     const matrix = generateDemandMatrix(sku.dailyDemandMean, sku.dailyDemandStd, iterations, hashSkuSeed(sku.id, baseSeed));
-    const sim = runMonteCarloWithMatrix({ sku, demandMatrix: matrix, iterations, effectiveLeadTimeDays: m.effectiveLeadTimeDays, extraOrderQty: 0 });
+    const sim = runMonteCarloWithMatrix({ sku, demandMatrix: matrix, iterations, effectiveLeadTimeDays: m.effectiveLeadTimeDays, extraOrderQty: 0, skipBands: true });
     if (sim.stockoutProb > 0.05) atRiskSkuCount += 1;
     weight += sku.lineStopCostPerDayInr;
     weightedProb += sim.stockoutProb * sku.lineStopCostPerDayInr;
@@ -103,34 +108,38 @@ function evaluateBaseline(input: OptimizeInput, iterations: number, baseSeed: nu
   const metricsMap: Record<string, InventoryMetrics> = {};
   const skuResults: Record<string, SkuSimulation> = {};
   const candidates: CandidatePo[] = [];
-  let totalCriticalityWeight = 0;
+  let totalWeight = 0;
   let weightedProbBefore = 0;
+  let weightedDaysBefore = 0;
   let expectedLossBeforeInr = 0;
   let atRiskSkuCount = 0;
 
   for (const sku of input.skus) {
     const metrics = computeInventoryMetrics(sku, input.shocks, input.serviceLevel);
     metricsMap[sku.id] = metrics;
-    const { effectiveDailyDemand, effectiveDemandStd } = applyShocksToSku(sku, input.shocks);
+    const { addedDelayDays, effectiveDailyDemand, effectiveDemandStd } = applyShocksToSku(sku, input.shocks);
+    const inTransitEtaDays = sku.onOrderEtaDays + addedDelayDays;
     const demandMatrix = generateDemandMatrix(effectiveDailyDemand, effectiveDemandStd, iterations, hashSkuSeed(sku.id, baseSeed));
-    const beforeSim = runMonteCarloWithMatrix({ sku, demandMatrix, iterations, effectiveLeadTimeDays: metrics.effectiveLeadTimeDays, extraOrderQty: 0 });
+    const beforeSim = runMonteCarloWithMatrix({ sku, demandMatrix, iterations, effectiveLeadTimeDays: metrics.effectiveLeadTimeDays, inTransitEtaDays, extraOrderQty: 0 });
 
     if (beforeSim.stockoutProb > 0.05) atRiskSkuCount += 1;
-    totalCriticalityWeight += sku.lineStopCostPerDayInr;
+    totalWeight += sku.lineStopCostPerDayInr;
     weightedProbBefore += beforeSim.stockoutProb * sku.lineStopCostPerDayInr;
+    weightedDaysBefore += beforeSim.expectedStockoutDays * sku.lineStopCostPerDayInr;
     expectedLossBeforeInr += beforeSim.expectedLossInr;
 
     skuResults[sku.id] = {
       skuId: sku.id, stockoutProbBefore: beforeSim.stockoutProb, stockoutProbAfter: beforeSim.stockoutProb,
+      expectedStockoutDaysBefore: beforeSim.expectedStockoutDays, expectedStockoutDaysAfter: beforeSim.expectedStockoutDays,
       expectedLossBeforeInr: beforeSim.expectedLossInr, expectedLossAfterInr: beforeSim.expectedLossInr,
       bandsBefore: beforeSim.bands, bandsAfter: beforeSim.bands,
     };
-    candidates.push(...buildCandidates(sku, metrics, demandMatrix, iterations, beforeSim.stockoutProb, beforeSim.expectedLossInr, input));
+    candidates.push(...buildCandidates(sku, metrics, demandMatrix, iterations, inTransitEtaDays, beforeSim.stockoutProb, beforeSim.expectedStockoutDays, beforeSim.expectedLossInr, input));
   }
-  return { metricsMap, skuResults, candidates, totalCriticalityWeight, weightedProbBefore, expectedLossBeforeInr, atRiskSkuCount };
+  return { metricsMap, skuResults, candidates, totalWeight, weightedProbBefore, weightedDaysBefore, expectedLossBeforeInr, atRiskSkuCount };
 }
 
-function selectGreedyPos(candidates: CandidatePo[], skuResults: Record<string, SkuSimulation>, budgetInr: number) {
+function selectGreedyPos(candidates: CandidatePo[], skuResults: Record<string, SkuSimulation>, budgetInr: number, iterations: number) {
   candidates.sort((a, b) => b.benefitPerRupee - a.benefitPerRupee);
   let capitalUsedInr = 0;
   const recommendations: PoRecommendation[] = [];
@@ -140,12 +149,20 @@ function selectGreedyPos(candidates: CandidatePo[], skuResults: Record<string, S
     if (chosenSkus.has(cand.sku.id) || capitalUsedInr + cand.totalCostInr > budgetInr) continue;
     chosenSkus.add(cand.sku.id);
     capitalUsedInr += cand.totalCostInr;
-    skuResults[cand.sku.id] = { ...skuResults[cand.sku.id], stockoutProbAfter: cand.probAfter, expectedLossAfterInr: cand.lossAfterInr, bandsAfter: cand.bandsAfter };
+    const withBands = runMonteCarloWithMatrix({
+      sku: cand.sku, demandMatrix: cand.demandMatrix, iterations, effectiveLeadTimeDays: cand.etaDays,
+      inTransitEtaDays: cand.inTransitEtaDays, extraOrderQty: cand.orderQty,
+    });
+    skuResults[cand.sku.id] = {
+      ...skuResults[cand.sku.id], stockoutProbAfter: cand.probAfter,
+      expectedStockoutDaysAfter: cand.daysAfter, expectedLossAfterInr: cand.lossAfterInr, bandsAfter: withBands.bands,
+    };
     recommendations.push({
       skuId: cand.sku.id, skuName: cand.sku.name, supplierId: cand.sku.supplierId, category: cand.sku.category,
       orderQty: cand.orderQty, totalCostInr: cand.totalCostInr, etaDays: cand.etaDays, isExpedited: cand.isExpedited,
-      stockoutProbBefore: cand.probBefore, stockoutProbAfter: cand.probAfter, expectedLossAvoidedInr: cand.lossAvoidedInr,
-      benefitPerRupee: Number(cand.benefitPerRupee.toFixed(2)),
+      stockoutProbBefore: cand.probBefore, stockoutProbAfter: cand.probAfter,
+      expectedStockoutDaysBefore: cand.daysBefore, expectedStockoutDaysAfter: cand.daysAfter,
+      expectedLossAvoidedInr: cand.lossAvoidedInr, benefitPerRupee: Number(cand.benefitPerRupee.toFixed(2)),
     });
   }
   return { capitalUsedInr, recommendations };
@@ -158,21 +175,25 @@ export function runSimulationAndOptimize(input: OptimizeInput): SimulationSummar
   const budgetInr = Math.max(0, input.budgetInr);
   const baselineNormal = input.shocks.length > 0 ? computeNormalBaseline(input.skus, input.serviceLevel, iterations, baseSeed) : undefined;
   const base = evaluateBaseline(input, iterations, baseSeed);
-  const { capitalUsedInr, recommendations } = selectGreedyPos(base.candidates, base.skuResults, budgetInr);
+  const { capitalUsedInr, recommendations } = selectGreedyPos(base.candidates, base.skuResults, budgetInr, iterations);
 
   let weightedProbAfter = 0;
+  let weightedDaysAfter = 0;
   let expectedLossAfterInr = 0;
   for (const sku of input.skus) {
     const res = base.skuResults[sku.id];
     weightedProbAfter += res.stockoutProbAfter * sku.lineStopCostPerDayInr;
+    weightedDaysAfter += (res.expectedStockoutDaysAfter ?? 0) * sku.lineStopCostPerDayInr;
     expectedLossAfterInr += res.expectedLossAfterInr;
   }
   const probReducedCount = recommendations.filter((r) => r.stockoutProbAfter < r.stockoutProbBefore).length;
-  const w = base.totalCriticalityWeight;
+  const w = base.totalWeight;
   return {
     budgetInr, capitalUsedInr, expeditedEnabled: Boolean(input.allowExpedited), baselineNormal,
     weightedRiskBeforePct: w > 0 ? Number(((base.weightedProbBefore / w) * 100).toFixed(1)) : 0,
     weightedRiskAfterPct: w > 0 ? Number(((weightedProbAfter / w) * 100).toFixed(1)) : 0,
+    expectedStockoutDaysBefore: w > 0 ? Number((base.weightedDaysBefore / w).toFixed(1)) : 0,
+    expectedStockoutDaysAfter: w > 0 ? Number((weightedDaysAfter / w).toFixed(1)) : 0,
     expectedLossBeforeInr: base.expectedLossBeforeInr, expectedLossAfterInr,
     expectedLossAvoidedInr: Math.max(0, base.expectedLossBeforeInr - expectedLossAfterInr),
     skusProtectedCount: recommendations.length, probReducedCount, atRiskSkuCount: base.atRiskSkuCount,

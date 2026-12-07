@@ -50,7 +50,7 @@ function shockMatchesSku(sku: SkuItem, shock: SupplyShock): boolean {
 export function applyShocksToSku(
   sku: SkuItem,
   shocks: readonly SupplyShock[]
-): { effectiveLeadTimeDays: number; effectiveDailyDemand: number; effectiveDemandStd: number } {
+): { effectiveLeadTimeDays: number; addedDelayDays: number; effectiveDailyDemand: number; effectiveDemandStd: number } {
   let addedDelay = 0;
   let demandMult = 1;
 
@@ -65,6 +65,7 @@ export function applyShocksToSku(
 
   return {
     effectiveLeadTimeDays: sku.baseLeadTimeDays + clampedDelay,
+    addedDelayDays: clampedDelay,
     effectiveDailyDemand: sku.dailyDemandMean * clampedMult,
     effectiveDemandStd: sku.dailyDemandStd * clampedMult,
   };

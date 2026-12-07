@@ -102,7 +102,7 @@ export function VoiceAndFileBar(props: VoiceAndFileBarProps) {
 
       <div className="flex items-center gap-3">
         {voiceNote && <span role="status" className="font-medium text-amber-800">{voiceNote}</span>}
-        <span className="text-slate-500">{props.charCount.toLocaleString("en-IN")} / 20,000 chars</span>
+        <span className="font-mono text-slate-500">{props.charCount.toLocaleString("en-IN")} / 6,000 chars</span>
       </div>
     </div>
   );
