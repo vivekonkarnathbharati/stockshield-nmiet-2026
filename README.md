@@ -2,7 +2,7 @@
 
 **Track:** Campus & Industries: Building Smarter Ecosystems (**Industries** Vertical)  
 **Hackathon:** PromptWars x ABC NMIET 2026  
-**Live Application:** `<DEPLOYED_URL_HERE>`  
+**Live Application:** https://stockshield-nmiet-2026.vercel.app  
 **Public Repository:** https://github.com/vivekonkarnathbharati/stockshield-nmiet-2026
 
 ---

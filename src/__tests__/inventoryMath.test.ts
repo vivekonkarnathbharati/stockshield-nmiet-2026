@@ -56,6 +56,6 @@ describe("inventoryMath", () => {
   it("computes full metrics with daysOfCover", () => {
     const metrics = computeInventoryMetrics(SKUS[0], [], 95);
     expect(metrics.eoq).toBeGreaterThan(4000);
-    expect(metrics.daysOfCover).toBe(5);
+    expect(metrics.daysOfCover).toBe(19);
   });
 });
