@@ -4,15 +4,43 @@ export type BodyReadResult =
   | { ok: true; data: Record<string, unknown> }
   | { ok: false; status: 400 | 413; error: string };
 
+async function readStreamWithLimit(req: Request, maxBytes: number): Promise<string | null> {
+  if (!req.body) {
+    const raw = await req.text();
+    return Buffer.byteLength(raw, "utf8") > maxBytes ? null : raw;
+  }
+  const reader = req.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    if (!value) continue;
+    total += value.byteLength;
+    if (total > maxBytes) {
+      await reader.cancel();
+      return null;
+    }
+    chunks.push(value);
+  }
+  return new TextDecoder().decode(Buffer.concat(chunks));
+}
+
 /**
- * Reads raw request text to enforce a strict byte cap without trusting Content-Length.
+ * Checks Content-Length early, then stream-reads body with a strict 20 KB cap.
  */
 export async function readBoundedJson(
   req: Request,
   maxBytes: number = MAX_BODY_BYTES
 ): Promise<BodyReadResult> {
-  const raw = await req.text();
-  if (Buffer.byteLength(raw, "utf8") > maxBytes) {
+  const headerLen = Number(req.headers.get("content-length") ?? "0");
+  if (Number.isFinite(headerLen) && headerLen > maxBytes) {
+    return { ok: false, status: 413, error: "Request body exceeds 20 KB limit." };
+  }
+
+  const raw = await readStreamWithLimit(req, maxBytes);
+  if (raw === null) {
     return { ok: false, status: 413, error: "Request body exceeds 20 KB limit." };
   }
 

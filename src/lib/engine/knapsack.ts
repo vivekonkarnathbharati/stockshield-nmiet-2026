@@ -228,10 +228,14 @@ export function runSimulationAndOptimize(input: OptimizeInput): SimulationSummar
 
   let weightedProbAfter = 0;
   let expectedLossAfterInr = 0;
+  let probReducedCount = 0;
   for (const sku of input.skus) {
     const res = base.skuResults[sku.id];
     weightedProbAfter += res.stockoutProbAfter * sku.lineStopCostPerDayInr;
     expectedLossAfterInr += res.expectedLossAfterInr;
+  }
+  for (const rec of recommendations) {
+    if (rec.stockoutProbAfter < rec.stockoutProbBefore) probReducedCount += 1;
   }
 
   const w = base.totalCriticalityWeight;
@@ -244,7 +248,9 @@ export function runSimulationAndOptimize(input: OptimizeInput): SimulationSummar
     expectedLossAfterInr,
     expectedLossAvoidedInr: Math.max(0, base.expectedLossBeforeInr - expectedLossAfterInr),
     skusProtectedCount: recommendations.length,
+    probReducedCount,
     atRiskSkuCount: base.atRiskSkuCount,
+    simulationIterations: iterations,
     recommendations,
     skuResults: base.skuResults,
     abcXyzMap: PRECOMPUTED_ABC_XYZ,

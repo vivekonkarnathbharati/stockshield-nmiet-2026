@@ -1,6 +1,6 @@
 import type { DailyBand, SkuItem } from "@/lib/types";
 
-export const DEFAULT_SIM_ITERATIONS = 400;
+export const DEFAULT_SIM_ITERATIONS = 500;
 export const MAX_SIM_ITERATIONS = 1000;
 export const HORIZON_DAYS = 30;
 
@@ -92,10 +92,19 @@ export function runMonteCarloWithMatrix(input: MonteCarloInput): MonteCarloOutpu
 
     for (let day = 0; day < HORIZON_DAYS; day++) {
       const dayNumber = day + 1;
-      if (sku.onOrderQty > 0 && dayNumber === sku.onOrderEtaDays) {
+      if (
+        sku.onOrderQty > 0 &&
+        sku.onOrderEtaDays <= HORIZON_DAYS &&
+        dayNumber === sku.onOrderEtaDays
+      ) {
         stock += sku.onOrderQty;
       }
-      if (extraOrderQty > 0 && dayNumber === Math.min(HORIZON_DAYS, effectiveLeadTimeDays)) {
+      // PO receipt occurs at start of effectiveLeadTimeDays (only if within 30-day horizon).
+      if (
+        extraOrderQty > 0 &&
+        effectiveLeadTimeDays <= HORIZON_DAYS &&
+        dayNumber === effectiveLeadTimeDays
+      ) {
         stock += extraOrderQty;
       }
       stock -= demandMatrix[offset + day];

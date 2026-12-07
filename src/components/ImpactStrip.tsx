@@ -42,12 +42,12 @@ export function ImpactStrip({ simulation }: { simulation: SimulationSummary }) {
             <span className="text-emerald-700">{simulation.weightedRiskAfterPct}%</span>
           </>
         }
-        sub="Modeled 30-day stockout probability weighted by line-stop cost"
+        sub={`${simulation.simulationIterations}-run CRN 30-day stockout risk weighted by criticality`}
       />
       <KpiCard
-        title="Expected Line-Stop Loss Avoided"
+        title="SKU-Level Loss Proxy Avoided"
         value={<span className="text-emerald-700">{fmtInr(simulation.expectedLossAvoidedInr)}</span>}
-        sub={`Baseline ${fmtInr(simulation.expectedLossBeforeInr)} → Post-PO ${fmtInr(simulation.expectedLossAfterInr)}`}
+        sub={`Estimated proxy: ${fmtInr(simulation.expectedLossBeforeInr)} → ${fmtInr(simulation.expectedLossAfterInr)}`}
       />
       <KpiCard
         title="Working Capital Allocated"
@@ -57,17 +57,17 @@ export function ImpactStrip({ simulation }: { simulation: SimulationSummary }) {
             <span className="text-sm font-medium text-slate-500">/ {fmtInr(simulation.budgetInr)}</span>
           </>
         }
-        sub="Greedy risk-reduction-per-₹ within budget cap"
+        sub="Greedy risk-reduction-per-₹ heuristic within cap"
       />
       <KpiCard
-        title="At-Risk SKUs Protected"
+        title="At-Risk SKUs With POs"
         value={
           <>
             {simulation.skusProtectedCount}{" "}
             <span className="text-sm font-medium text-slate-500">/ {simulation.atRiskSkuCount} at risk</span>
           </>
         }
-        sub="Synthetic 32-SKU Pune auto-parts catalog"
+        sub={`${simulation.probReducedCount} with lowered stockout prob.`}
       />
     </section>
   );

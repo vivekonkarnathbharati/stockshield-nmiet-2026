@@ -40,6 +40,13 @@ export async function POST(req: Request) {
     );
   }
 
+  if (hasPromptInjection(message)) {
+    return NextResponse.json(
+      { error: "Suspicious instructions detected. Please submit a clean disruption message." },
+      { status: 400, headers: NO_STORE }
+    );
+  }
+
   const budgetRaw = body.data.budgetInr;
   const budgetInr =
     typeof budgetRaw === "number" && Number.isFinite(budgetRaw)
@@ -52,18 +59,8 @@ export async function POST(req: Request) {
       ? (slRaw as ServiceLevel)
       : 95;
 
-  const injectionDetected = hasPromptInjection(message);
   const parsed = await parseDisruptionMessage(message);
   const validated = validateProposedShocks(parsed.rawShocks, message);
-
-  if (injectionDetected) {
-    validated.auditLog.unshift({
-      target: "security-guardrail",
-      proposed: "Prompt-injection phrase detected",
-      status: "rejected",
-      reason: "Suspicious instruction override ignored; only validated entities kept.",
-    });
-  }
 
   const simulation = runSimulationAndOptimize({
     skus: SKUS,

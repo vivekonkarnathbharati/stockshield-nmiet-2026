@@ -1,24 +1,40 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { StockShieldWorkspace } from "@/components/StockShieldWorkspace";
+import { PRESET_SCENARIOS } from "@/data/presets";
+import { SKUS } from "@/data/skus";
+import { runSimulationAndOptimize } from "@/lib/engine/knapsack";
+
+const INITIAL_SIM = runSimulationAndOptimize({
+  skus: SKUS,
+  shocks: PRESET_SCENARIOS[1].shocks,
+  serviceLevel: PRESET_SCENARIOS[1].serviceLevel,
+  budgetInr: PRESET_SCENARIOS[1].budgetInr,
+});
 
 describe("StockShieldWorkspace UI & Accessibility", () => {
-  it("renders main landmarks, single aria-live region, labeled controls, and fan chart table", () => {
-    render(<StockShieldWorkspace />);
+  it("renders landmarks, aria-live summary, labeled controls, evidence quotes, and keyboard PO buttons", () => {
+    render(<StockShieldWorkspace initialSimulation={INITIAL_SIM} />);
 
     expect(screen.getByRole("main")).toBeInTheDocument();
-    expect(screen.getByLabelText(/Scenario Impact Summary/i)).toHaveAttribute(
-      "aria-live",
-      "polite"
-    );
+    expect(screen.getByLabelText(/Scenario Impact Summary/i)).toHaveAttribute("aria-live", "polite");
     expect(screen.getByLabelText(/Supplier Email or WhatsApp Disruption Note/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/Working Capital PO Budget/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/Inspect SKU/i)).toBeInTheDocument();
     expect(screen.getByRole("table", { name: /Fan chart percentile summary/i })).toBeInTheDocument();
+    expect(screen.getAllByText(/Evidence:/i).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText(/500 seeded CRN runs/i)).toBeInTheDocument();
+
+    if (INITIAL_SIM.recommendations[0]) {
+      const poBtn = screen.getByRole("button", {
+        name: new RegExp(INITIAL_SIM.recommendations[0].skuId, "i"),
+      });
+      expect(poBtn).toBeInTheDocument();
+    }
   });
 
   it("switches Judge Mode presets and updates aria-pressed state", () => {
-    render(<StockShieldWorkspace />);
+    render(<StockShieldWorkspace initialSimulation={INITIAL_SIM} />);
 
     const portBtn = screen.getByRole("button", { name: /Port Customs Hold/i });
     fireEvent.click(portBtn);
@@ -27,7 +43,7 @@ describe("StockShieldWorkspace UI & Accessibility", () => {
   });
 
   it("shows validation error when analyzing an empty message", () => {
-    render(<StockShieldWorkspace />);
+    render(<StockShieldWorkspace initialSimulation={INITIAL_SIM} />);
 
     const textarea = screen.getByLabelText(/Supplier Email or WhatsApp Disruption Note/i);
     fireEvent.change(textarea, { target: { value: "   " } });

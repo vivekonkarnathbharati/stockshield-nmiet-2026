@@ -18,8 +18,16 @@ function PoRow({
   onSelectSku: (skuId: string) => void;
 }) {
   return (
-    <tr onClick={() => onSelectSku(rec.skuId)} className="cursor-pointer border-b border-slate-100 hover:bg-indigo-50/50">
-      <td className="py-2 pr-3 font-semibold text-slate-900">{rec.skuId} · {rec.skuName}</td>
+    <tr className="border-b border-slate-100 hover:bg-indigo-50/50">
+      <td className="py-2 pr-3">
+        <button
+          type="button"
+          onClick={() => onSelectSku(rec.skuId)}
+          className="text-left font-semibold text-slate-900 underline-offset-2 hover:text-[#4f46e5] hover:underline focus-visible:outline-2 focus-visible:outline-[#4f46e5]"
+        >
+          {rec.skuId} · {rec.skuName}
+        </button>
+      </td>
       <td className="py-2 pr-3"><span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[11px]">{cls}</span></td>
       <td className="py-2 pr-3">{rec.supplierId} ({rec.etaDays}d)</td>
       <td className="py-2 pr-3 font-medium">{rec.orderQty.toLocaleString("en-IN")}</td>
@@ -40,7 +48,7 @@ export function PoTable({ recommendations, abcXyzMap, onSelectSku }: PoTableProp
       <div>
         <h2 className="text-base font-bold text-slate-900">Budget-Capped Purchase Order Plan</h2>
         <p className="text-xs text-slate-600">
-          Ranked by expected line-stop loss avoided per ₹1 spent (click any row to inspect fan chart)
+          Ranked by SKU-level loss proxy avoided per ₹1 spent (select any component to inspect fan chart)
         </p>
       </div>
 
@@ -59,7 +67,7 @@ export function PoTable({ recommendations, abcXyzMap, onSelectSku }: PoTableProp
                 <th className="py-2 pr-3">Order Qty</th>
                 <th className="py-2 pr-3">PO Cost</th>
                 <th className="py-2 pr-3">Stockout Risk</th>
-                <th className="py-2 pr-3">Loss Avoided</th>
+                <th className="py-2 pr-3">Proxy Loss Avoided</th>
                 <th className="py-2">ROI / ₹1</th>
               </tr>
             </thead>

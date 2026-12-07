@@ -64,7 +64,7 @@ flowchart LR
    - **EOQ:** $\sqrt{\frac{2DS}{H}}$ where $H = \text{unitCost} \times \text{holdingCostPct}$
    - **Safety Stock:** $Z \cdot \sigma_d \cdot \sqrt{L}$ ($Z \in \{1.282, 1.645, 2.326\}$ for `90% / 95% / 99%`)
    - **Reorder Point:** $(\mu_d \cdot L) + SS$
-3. **Seeded CRN Monte Carlo (`monteCarlo.ts`):** Uses `mulberry32` and Common Random Numbers (shared demand matrix per SKU) over a 30-day horizon. With shared draws and identical receipt rules, increasing on-hand stock never raises stockout probability.
+3. **Seeded CRN Monte Carlo (`monteCarlo.ts`):** Uses `mulberry32` and Common Random Numbers (`500` runs over a 30-day horizon; POs with lead time > 30 days never receive credit inside the 30-day window). With shared draws and identical receipt rules, increasing on-hand stock never raises stockout probability.
 4. **Budget-Capped PO Optimizer (`knapsack.ts`):** Uses a **greedy risk-reduction-per-₹ heuristic** evaluating up to 3 candidate PO tiers per SKU (`7-day cover`, `0.5× EOQ`, `1× EOQ`) and selecting at most one PO per SKU sorted by `expectedLossAvoidedInr / totalCostInr` within the working-capital budget cap.
 
 ---
@@ -118,8 +118,8 @@ SMOKE_URL=https://YOUR-DEPLOYED-URL npm run smoke
 
 ## 7. Assumptions & Known Limitations
 
-- **Synthetic Catalog & Estimates:** All 32 SKUs and ₹ figures are synthetic demonstration data. Displayed savings are conditional simulation outputs, not guaranteed real-world savings.
-- **Demand & Lead-Time Simplifications:** Daily demand uses a non-negative normal approximation; post-shock lead time is deterministic. Production deployment requires historical ERP calibration.
-- **Cycle Service Level vs. 30-Day Stockout Probability:** The Z-score targets cycle service level, whereas the Monte Carlo simulation reports 30-day horizon stockout probability.
-- **Greedy Optimizer Heuristic:** Candidate POs are selected greedily by benefit-to-cost ratio (`expectedLossAvoidedInr / totalCostInr`), which is fast and transparent but not guaranteed globally optimal like exact dynamic programming.
-- **Single-Supplier & Rate-Limit Scope:** Each SKU currently maps to one primary supplier; in-memory IP rate limiting (`60 req/min`) is per server instance.
+- **Synthetic Catalog & Loss Proxy:** All 32 SKUs and ₹ figures are synthetic demonstration data. Displayed financial figures are **estimated SKU-level operational loss proxies** (shared production-line / BOM downtime dependencies are not modeled, so per-SKU sums are not factory-wide additive forecasts).
+- **Proportional Customer Demand:** Customer demand multipliers scale all linked SKUs uniformly; production deployment requires a full Bill of Materials (BOM) and product-mix consumption ratios.
+- **Demand & Lead-Time Simplifications:** Daily demand uses a non-negative normal approximation; post-shock lead time is deterministic. Cycle service level (Z-score) and 30-day horizon stockout probability are distinct metrics.
+- **Greedy Optimizer Heuristic:** Candidate POs are selected greedily by benefit-to-cost ratio, which is fast and transparent but not guaranteed globally optimal like exact dynamic programming.
+- **Deployment & Rate-Limit Scope:** Live demo is hosted on **Vercel** (`Dockerfile` with `output: "standalone"` is included for Cloud Run portability). In-memory IP rate limiting (`60 req/min` across `/api/analyze` and `/api/simulate`) is per server instance. Production ESLint rules (`max-lines <= 250`, `complexity <= 15`) are enforced on `src/` excluding `src/__tests__/`.

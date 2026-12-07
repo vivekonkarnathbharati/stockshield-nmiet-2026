@@ -9,6 +9,7 @@ interface AuditPanelProps {
   fallbackReason?: string;
   explanationBullets: string[];
   explanationSource: "gemini" | "template";
+  simulationIterations: number;
 }
 
 function statusBadgeClass(status: AuditEntry["status"]): string {
@@ -20,9 +21,11 @@ function statusBadgeClass(status: AuditEntry["status"]): string {
 function BriefSection({
   explanationBullets,
   explanationSource,
+  simulationIterations,
 }: {
   explanationBullets: string[];
   explanationSource: "gemini" | "template";
+  simulationIterations: number;
 }) {
   return (
     <div className="border-t border-slate-200 pt-3">
@@ -38,6 +41,9 @@ function BriefSection({
           </li>
         ))}
       </ul>
+      <p className="mt-3 rounded bg-slate-100 px-2.5 py-1.5 text-[11px] text-slate-600">
+        Assumptions: 30d horizon · {simulationIterations} seeded CRN runs · Non-negative normal demand · Greedy benefit/₹ heuristic · 32 synthetic SKUs
+      </p>
     </div>
   );
 }
@@ -48,6 +54,7 @@ export function AuditPanel({
   fallbackReason,
   explanationBullets,
   explanationSource,
+  simulationIterations,
 }: AuditPanelProps) {
   return (
     <section
@@ -81,12 +88,21 @@ export function AuditPanel({
               </span>
             </div>
             <p className="mt-1 text-slate-700">Proposed: {entry.proposed}</p>
+            {entry.evidenceQuote && (
+              <p className="mt-0.5 italic text-slate-600">
+                Evidence: &ldquo;{entry.evidenceQuote}&rdquo;
+              </p>
+            )}
             <p className="mt-0.5 text-slate-600">{entry.reason}</p>
           </li>
         ))}
       </ul>
 
-      <BriefSection explanationBullets={explanationBullets} explanationSource={explanationSource} />
+      <BriefSection
+        explanationBullets={explanationBullets}
+        explanationSource={explanationSource}
+        simulationIterations={simulationIterations}
+      />
     </section>
   );
 }

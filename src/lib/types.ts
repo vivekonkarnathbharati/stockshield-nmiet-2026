@@ -52,6 +52,7 @@ export interface AuditEntry {
   proposed: string;
   status: "accepted" | "clamped" | "rejected";
   reason: string;
+  evidenceQuote?: string;
 }
 
 export interface ValidationResult {
@@ -117,7 +118,9 @@ export interface SimulationSummary {
   expectedLossAfterInr: number;
   expectedLossAvoidedInr: number;
   skusProtectedCount: number;
+  probReducedCount: number;
   atRiskSkuCount: number;
+  simulationIterations: number;
   recommendations: PoRecommendation[];
   skuResults: Record<string, SkuSimulation>;
   abcXyzMap: Record<string, AbcXyzClass>;

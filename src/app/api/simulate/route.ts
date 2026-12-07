@@ -1,19 +1,31 @@
 import { NextResponse } from "next/server";
 import { SKUS } from "@/data/skus";
+import { buildTemplateBullets } from "@/lib/ai/template";
 import { runSimulationAndOptimize } from "@/lib/engine/knapsack";
 import { readBoundedJson } from "@/lib/security/bodyLimit";
-import { validateProposedShocks } from "@/lib/security/validator";
+import { checkRateLimit } from "@/lib/security/rateLimit";
+import { validateStructuredShocks } from "@/lib/security/validator";
 import type { ServiceLevel } from "@/lib/types";
 
 const VALID_SERVICE_LEVELS = new Set<number>([90, 95, 99]);
+const NO_STORE = { "Cache-Control": "no-store" };
+
+function getClientIp(req: Request): string {
+  const fwd = req.headers.get("x-forwarded-for");
+  return fwd ? fwd.split(",")[0].trim() : "local";
+}
 
 export async function POST(req: Request) {
+  if (!checkRateLimit(getClientIp(req))) {
+    return NextResponse.json(
+      { error: "Rate limit exceeded. Please retry in a moment." },
+      { status: 429, headers: NO_STORE }
+    );
+  }
+
   const body = await readBoundedJson(req);
   if (!body.ok) {
-    return NextResponse.json(
-      { error: body.error },
-      { status: body.status, headers: { "Cache-Control": "no-store" } }
-    );
+    return NextResponse.json({ error: body.error }, { status: body.status, headers: NO_STORE });
   }
 
   const budgetRaw = body.data.budgetInr;
@@ -29,11 +41,7 @@ export async function POST(req: Request) {
       : 95;
 
   const rawShocks = Array.isArray(body.data.shocks) ? body.data.shocks : [];
-  const syntheticSource = rawShocks
-    .map((s) => (s && typeof s === "object" ? String((s as Record<string, unknown>).evidenceQuote ?? "") : ""))
-    .join(" ");
-
-  const validated = validateProposedShocks(rawShocks, syntheticSource);
+  const validated = validateStructuredShocks(rawShocks);
   const simulation = runSimulationAndOptimize({
     skus: SKUS,
     shocks: validated.shocks,
@@ -42,7 +50,11 @@ export async function POST(req: Request) {
   });
 
   return NextResponse.json(
-    { simulation, auditLog: validated.auditLog },
-    { status: 200, headers: { "Cache-Control": "no-store" } }
+    {
+      simulation,
+      auditLog: validated.auditLog,
+      explanationBullets: buildTemplateBullets(simulation),
+    },
+    { status: 200, headers: NO_STORE }
   );
 }

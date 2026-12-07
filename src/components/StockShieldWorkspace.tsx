@@ -7,9 +7,14 @@ import { HeaderBar } from "@/components/HeaderBar";
 import { ImpactStrip } from "@/components/ImpactStrip";
 import { PoTable } from "@/components/PoTable";
 import { useStockShield } from "@/hooks/useStockShield";
+import type { SimulationSummary } from "@/lib/types";
 
-export function StockShieldWorkspace() {
-  const s = useStockShield();
+export function StockShieldWorkspace({
+  initialSimulation,
+}: {
+  initialSimulation: SimulationSummary;
+}) {
+  const s = useStockShield(initialSimulation);
   const skuResult = s.simulation.skuResults[s.selectedSkuId] ?? Object.values(s.simulation.skuResults)[0];
   const skuMetrics = s.simulation.metricsMap[s.selectedSkuId] ?? Object.values(s.simulation.metricsMap)[0];
 
@@ -57,6 +62,7 @@ export function StockShieldWorkspace() {
             fallbackReason={s.fallbackReason}
             explanationBullets={s.explanationBullets}
             explanationSource={s.explanationSource}
+            simulationIterations={s.simulation.simulationIterations}
           />
         </div>
 
