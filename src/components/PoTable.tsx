@@ -33,8 +33,18 @@ function PoRow({
       <td className="py-2 pr-3 font-medium">{rec.orderQty.toLocaleString("en-IN")}</td>
       <td className="py-2 pr-3">₹{rec.totalCostInr.toLocaleString("en-IN")}</td>
       <td className="py-2 pr-3">
-        <span className="text-rose-700">{Math.round(rec.stockoutProbBefore * 100)}%</span> →{" "}
-        <span className="font-bold text-emerald-700">{Math.round(rec.stockoutProbAfter * 100)}%</span>
+        <div className="flex items-center gap-2">
+          <div className="h-2 w-16 overflow-hidden rounded-full bg-slate-200" aria-hidden="true">
+            <div
+              style={{ width: `${Math.round(rec.stockoutProbAfter * 100)}%` }}
+              className="h-full bg-[#4f46e5]"
+            />
+          </div>
+          <span>
+            <span className="text-rose-700">{Math.round(rec.stockoutProbBefore * 100)}%</span> →{" "}
+            <span className="font-bold text-emerald-700">{Math.round(rec.stockoutProbAfter * 100)}%</span>
+          </span>
+        </div>
       </td>
       <td className="py-2 pr-3 font-semibold text-emerald-700">₹{rec.expectedLossAvoidedInr.toLocaleString("en-IN")}</td>
       <td className="py-2 font-bold text-[#4f46e5]">₹{rec.benefitPerRupee.toFixed(1)}</td>

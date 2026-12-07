@@ -51,4 +51,19 @@ describe("StockShieldWorkspace UI & Accessibility", () => {
 
     expect(screen.getByRole("alert")).toHaveTextContent(/cannot|paste/i);
   });
+
+  it("navigates between Workspace Tabs (Matrix and 32-SKU Catalog) and inspects an SKU", () => {
+    render(<StockShieldWorkspace initialSimulation={INITIAL_SIM} />);
+
+    fireEvent.click(screen.getByRole("tab", { name: /Portfolio & ABC-XYZ Matrix/i }));
+    expect(screen.getByLabelText(/ABC-XYZ Classification Matrix/i)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("tab", { name: /32-SKU Catalog/i }));
+    expect(screen.getByLabelText(/Full 32-SKU Catalog/i)).toBeInTheDocument();
+
+    const inspectButtons = screen.getAllByRole("button", { name: /Inspect Chart/i });
+    expect(inspectButtons.length).toBe(32);
+    fireEvent.click(inspectButtons[0]);
+    expect(screen.getByLabelText(/30-Day Monte Carlo Inventory Fan Chart/i)).toBeInTheDocument();
+  });
 });
