@@ -1,5 +1,6 @@
 import { buildCustomerRow, CUSTOMER_IDS } from "@/lib/engine/continuity";
 import { computeBudgetFrontier } from "@/lib/engine/frontier";
+import { formatSpokenInr, formatSpokenNumber, replaceAsciiDigitsForSpeech } from "@/lib/export/indicNumbers";
 import { fmtInr, roundTo } from "@/lib/format";
 import type { AuditEntry, ServiceLevel, SimulationSummary, SkuItem, SupplyShock, VoiceLang } from "@/lib/types";
 
@@ -130,30 +131,43 @@ function buildCustomerAndPoSections(input: ExplainScreenInput): ExplainSection[]
   ];
 }
 
+function buildIndicNarration(input: ExplainScreenInput, lang: "hi-IN" | "mr-IN"): string {
+  const { simulation, presetLabel, shocks, budgetInr } = input;
+  const label = replaceAsciiDigitsForSpeech(presetLabel, lang);
+  const shockCount = formatSpokenNumber(shocks.length, lang);
+  const runs = formatSpokenNumber(simulation.simulationIterations, lang);
+  const days = formatSpokenNumber(30, lang);
+  const before = formatSpokenNumber(simulation.weightedRiskBeforePct, lang);
+  const after = formatSpokenNumber(simulation.weightedRiskAfterPct, lang);
+  const used = formatSpokenInr(simulation.capitalUsedInr, lang);
+  const budget = formatSpokenInr(budgetInr, lang);
+  const avoided = formatSpokenInr(simulation.expectedLossAvoidedInr, lang);
+  const topPo = simulation.recommendations[0];
+
+  if (lang === "hi-IN") {
+    const poPart = topPo
+      ? `सबसे ज़रूरी परचेज़ ऑर्डर ${replaceAsciiDigitsForSpeech(topPo.skuName, lang)} का है, जिसकी लागत ${formatSpokenInr(topPo.totalCostInr, lang)} है और यह स्टॉकआउट जोखिम को ${formatSpokenNumber(Math.round(topPo.stockoutProbBefore * 100), lang)} प्रतिशत से घटाकर ${formatSpokenNumber(Math.round(topPo.stockoutProbAfter * 100), lang)} प्रतिशत कर देता है।`
+      : "अभी किसी आपातकालीन परचेज़ ऑर्डर की आवश्यकता नहीं है।";
+    return `आप अभी ${label} परिदृश्य देख रहे हैं, जिसमें ${shockCount} सत्यापित सप्लाई शॉक सक्रिय हैं। ${runs} मोंटे कार्लो सिमुलेशन में ${days} दिनों का स्टॉकआउट जोखिम ${before} प्रतिशत से घटकर ${after} प्रतिशत हो जाता है। ${budget} के बजट में से ${used} खर्च करने पर लगभग ${avoided} का संभावित नुकसान बचता है। ${poPart}`;
+  }
+
+  const poPart = topPo
+    ? `सर्वात महत्त्वाची परचेस ऑर्डर ${replaceAsciiDigitsForSpeech(topPo.skuName, lang)} साठी ${formatSpokenInr(topPo.totalCostInr, lang)} इतकी आहे, ज्यामुळे स्टॉकआउट धोका ${formatSpokenNumber(Math.round(topPo.stockoutProbBefore * 100), lang)} टक्क्यांवरून ${formatSpokenNumber(Math.round(topPo.stockoutProbAfter * 100), lang)} टक्क्यांपर्यंत कमी होतो.`
+    : "सध्या कोणत्याही तात्काळ परचेस ऑर्डरची आवश्यकता नाही.";
+  return `आपण सध्या ${label} परिस्थिती पाहत आहात, ज्यामध्ये ${shockCount} प्रमाणित सप्लाय शॉक्स सक्रिय आहेत. ${runs} मॉन्टे कार्लो सिम्युलेशनमध्ये ${days} दिवसांचा स्टॉकआउट धोका ${before} टक्क्यांवरून ${after} टक्क्यांपर्यंत खाली येतो. ${budget} बजेटमधून ${used} वापरून अंदाजे ${avoided} इतका संभाव्य तोटा वाचवता येतो. ${poPart}`;
+}
+
 function buildSpokenSummaries(input: ExplainScreenInput): Record<VoiceLang, string> {
   const { simulation, presetLabel, shocks, budgetInr } = input;
   const topPo = simulation.recommendations[0];
-  const before = simulation.weightedRiskBeforePct;
-  const after = simulation.weightedRiskAfterPct;
-  const used = fmtInr(simulation.capitalUsedInr);
-  const budget = fmtInr(budgetInr);
-  const avoided = fmtInr(simulation.expectedLossAvoidedInr);
-  const runs = simulation.simulationIterations;
-
   const enPo = topPo
     ? `Top priority purchase order is ${topPo.skuName} for ${fmtInr(topPo.totalCostInr)}, cutting its stockout risk from ${Math.round(topPo.stockoutProbBefore * 100)} percent to ${Math.round(topPo.stockoutProbAfter * 100)} percent.`
     : "No emergency purchase orders are needed right now.";
-  const hiPo = topPo
-    ? `सबसे ज़रूरी परचेज़ ऑर्डर ${topPo.skuName} का है, जिसकी लागत ${fmtInr(topPo.totalCostInr)} है और यह स्टॉकआउट जोखिम को ${Math.round(topPo.stockoutProbBefore * 100)} प्रतिशत से घटाकर ${Math.round(topPo.stockoutProbAfter * 100)} प्रतिशत कर देता है।`
-    : "अभी किसी आपातकालीन परचेज़ ऑर्डर की आवश्यकता नहीं है।";
-  const mrPo = topPo
-    ? `सर्वात महत्त्वाची परचेस ऑर्डर ${topPo.skuName} साठी ${fmtInr(topPo.totalCostInr)} इतकी आहे, ज्यामुळे स्टॉकआउट धोका ${Math.round(topPo.stockoutProbBefore * 100)} टक्क्यांवरून ${Math.round(topPo.stockoutProbAfter * 100)} टक्क्यांपर्यंत कमी होतो.`
-    : "सध्या कोणत्याही तात्काळ परचेस ऑर्डरची आवश्यकता नाही.";
 
   return {
-    "en-IN": `You are viewing ${presetLabel} with ${shocks.length} validated disruption shock${shocks.length === 1 ? "" : "s"}. Across ${runs} Monte Carlo runs, weighted 30-day stockout risk moves from ${before} percent to ${after} percent. Deploying ${used} of your ${budget} budget avoids ${avoided} in modeled line-stop exposure. ${enPo}`,
-    "hi-IN": `आप अभी ${presetLabel} परिदृश्य देख रहे हैं, जिसमें ${shocks.length} सत्यापित सप्लाई शॉक सक्रिय हैं। ${runs} मोंटे कार्लो सिमुलेशन में 30 दिनों का स्टॉकआउट जोखिम ${before} प्रतिशत से घटकर ${after} प्रतिशत हो जाता है। ${budget} के बजट में से ${used} खर्च करने पर लगभग ${avoided} का संभावित नुकसान बचता है। ${hiPo}`,
-    "mr-IN": `आपण सध्या ${presetLabel} परिस्थिती पाहत आहात, ज्यामध्ये ${shocks.length} प्रमाणित सप्लाय शॉक्स सक्रिय आहेत. ${runs} मॉन्टे कार्लो सिम्युलेशनमध्ये 30 दिवसांचा स्टॉकआउट धोका ${before} टक्क्यांवरून ${after} टक्क्यांपर्यंत खाली येतो. ${budget} बजेटमधून ${used} वापरून अंदाजे ${avoided} इतका संभाव्य तोटा वाचवता येतो. ${mrPo}`,
+    "en-IN": `You are viewing ${presetLabel} with ${shocks.length} validated disruption shock${shocks.length === 1 ? "" : "s"}. Across ${simulation.simulationIterations} Monte Carlo runs, weighted 30-day stockout risk moves from ${simulation.weightedRiskBeforePct} percent to ${simulation.weightedRiskAfterPct} percent. Deploying ${fmtInr(simulation.capitalUsedInr)} of your ${fmtInr(budgetInr)} budget avoids ${fmtInr(simulation.expectedLossAvoidedInr)} in modeled line-stop exposure. ${enPo}`,
+    "hi-IN": buildIndicNarration(input, "hi-IN"),
+    "mr-IN": buildIndicNarration(input, "mr-IN"),
   };
 }
 
