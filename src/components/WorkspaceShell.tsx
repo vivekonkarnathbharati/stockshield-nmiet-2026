@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { SettingsModal, type ThemeMode } from "@/components/SettingsModal";
+import { SettingsModal } from "@/components/SettingsModal";
 import { ShareModal } from "@/components/ShareModal";
 import type { useStockShield } from "@/hooks/useStockShield";
+import type { ThemeMode } from "@/lib/types";
 
 export type WorkspaceTab = "simulator" | "matrix" | "catalog";
 

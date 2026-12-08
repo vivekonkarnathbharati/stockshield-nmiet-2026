@@ -1,9 +1,8 @@
 "use client";
 
 import { Package, Sparkles, TrendingUp, Truck, X } from "lucide-react";
-import type { VoiceLang } from "@/components/SettingsModal";
 import { VoiceAndFileBar } from "@/components/VoiceAndFileBar";
-import type { SupplyShock } from "@/lib/types";
+import type { SupplyShock, VoiceLang } from "@/lib/types";
 
 interface DisruptionPanelProps {
   message: string;

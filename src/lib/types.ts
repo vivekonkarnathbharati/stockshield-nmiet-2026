@@ -19,6 +19,8 @@ export type CustomerId =
 export type ShockTargetType = "sku" | "supplier" | "category" | "customer";
 
 export type ServiceLevel = 90 | 95 | 99;
+export type VoiceLang = "en-IN" | "hi-IN" | "mr-IN";
+export type ThemeMode = "dark" | "light";
 
 export interface SkuItem {
   id: string;

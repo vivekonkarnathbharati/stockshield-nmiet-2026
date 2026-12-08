@@ -1,9 +1,10 @@
 "use client";
 
+import { memo } from "react";
 import { fmtLakh } from "@/lib/format";
 import type { SimulationSummary } from "@/lib/types";
 
-export function ThreeStageStrip({ simulation }: { simulation: SimulationSummary }) {
+export const ThreeStageStrip = memo(function ThreeStageStrip({ simulation }: { simulation: SimulationSummary }) {
   const normal = simulation.baselineNormal;
   if (!normal) return null;
 
@@ -51,4 +52,4 @@ export function ThreeStageStrip({ simulation }: { simulation: SimulationSummary 
       ))}
     </section>
   );
-}
+});

@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { VoiceLang } from "@/components/SettingsModal";
 import { PRESET_SCENARIOS } from "@/data/presets";
 import { SKUS } from "@/data/skus";
 import { buildTemplateBullets } from "@/lib/ai/template";
@@ -16,7 +15,7 @@ import {
   writeUrlScenario,
   type WorkspaceState,
 } from "@/hooks/stockShieldApi";
-import type { ServiceLevel, SimulationSummary } from "@/lib/types";
+import type { ServiceLevel, SimulationSummary, VoiceLang } from "@/lib/types";
 
 const INITIAL_PRESET = PRESET_SCENARIOS[1];
 
@@ -64,7 +63,7 @@ function useSimulationSync(
   setRecalculating: (v: boolean) => void,
   setSimError: (e: string | null) => void
 ) {
-  const simKey = buildSimKey(st);
+  const simKey = useMemo(() => buildSimKey(st), [st]);
   useEffect(() => {
     if (simKey === syncedKeyRef.current) return;
     syncedKeyRef.current = simKey;
@@ -85,6 +84,17 @@ function useSimulationSync(
   }, [simKey, stRef, syncedKeyRef, syncSeqRef, abortRef, setSt, setRecalculating, setSimError]);
 }
 
+function useUrlScenarioSync(st: WorkspaceState, stRef: React.RefObject<WorkspaceState>, setSt: React.Dispatch<React.SetStateAction<WorkspaceState>>) {
+  useEffect(() => {
+    const fromUrl = readUrlScenario();
+    if (fromUrl) queueMicrotask(() => setSt((p) => ({ ...p, ...fromUrl })));
+  }, [setSt]);
+  useEffect(() => {
+    const t = setTimeout(() => writeUrlScenario(stRef.current), 300);
+    return () => clearTimeout(t);
+  }, [st.activePresetId, st.shocks, st.budgetInr, st.serviceLevel, st.allowExpedited, stRef]);
+}
+
 export function useStockShield(initialSimulation: SimulationSummary) {
   const [st, setSt] = useState<WorkspaceState>(() => createInitialState(initialSimulation));
   const [loading, setLoading] = useState(false);
@@ -98,11 +108,7 @@ export function useStockShield(initialSimulation: SimulationSummary) {
   const syncedKeyRef = useRef<string>(buildSimKey(st));
   const stRef = useRef(st);
   useEffect(() => { stRef.current = st; });
-  useEffect(() => {
-    const fromUrl = readUrlScenario();
-    if (fromUrl) queueMicrotask(() => setSt((p) => ({ ...p, ...fromUrl })));
-  }, []);
-  useEffect(() => { writeUrlScenario(stRef.current); }, [st.activePresetId, st.shocks, st.budgetInr, st.serviceLevel, st.allowExpedited]);
+  useUrlScenarioSync(st, stRef, setSt);
 
   useSimulationSync(st, stRef, syncedKeyRef, syncSeqRef, abortRef, setSt, setRecalculating, setSimError);
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { memo, useMemo } from "react";
 import { CUSTOMER_NAMES, SUPPLIER_NAMES } from "@/data/skus";
 import type { CustomerId, SimulationSummary, SkuItem, SupplierId } from "@/lib/types";
 
@@ -141,7 +141,7 @@ function CustomerExposureSection({ skus, simulation }: { skus: readonly SkuItem[
   );
 }
 
-export function PortfolioMatrixTab({ skus, simulation, onInspectSku }: PortfolioMatrixTabProps) {
+export const PortfolioMatrixTab = memo(function PortfolioMatrixTab({ skus, simulation, onInspectSku }: PortfolioMatrixTabProps) {
   const before = useMemo(() => countHealth(skus, simulation, "before"), [skus, simulation]);
   const after = useMemo(() => countHealth(skus, simulation, "after"), [skus, simulation]);
   const byCell = useMemo(() => {
@@ -182,4 +182,4 @@ export function PortfolioMatrixTab({ skus, simulation, onInspectSku }: Portfolio
       </section>
     </div>
   );
-}
+});

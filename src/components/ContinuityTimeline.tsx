@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { memo, useMemo } from "react";
 import { ClockAlert } from "lucide-react";
 import {
   buildCustomerRow,
@@ -56,7 +56,7 @@ function TimelineBarRow({ row }: { row: CustomerTimelineRowData }) {
   );
 }
 
-export function ContinuityTimeline({ skus, simulation }: ContinuityTimelineProps) {
+export const ContinuityTimeline = memo(function ContinuityTimeline({ skus, simulation }: ContinuityTimelineProps) {
   const rows = useMemo(
     () => CUSTOMER_IDS.map((custId) => buildCustomerRow(custId, skus, simulation)),
     [skus, simulation]
@@ -85,4 +85,4 @@ export function ContinuityTimeline({ skus, simulation }: ContinuityTimelineProps
       </div>
     </section>
   );
-}
+});

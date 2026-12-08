@@ -9,6 +9,10 @@ import type { ServiceLevel, SkuItem, SupplyShock } from "@/lib/types";
 export const VALID_SERVICE_LEVELS = new Set<number>([90, 95, 99]);
 export const NO_STORE = { "Cache-Control": "no-store" };
 
+export function jsonError(error: string, status: number): NextResponse {
+  return NextResponse.json({ error }, { status, headers: NO_STORE });
+}
+
 export function getClientIp(req: Request): string {
   const fwd = req.headers.get("x-forwarded-for");
   return fwd ? fwd.split(",")[0].trim() : "local";
@@ -58,17 +62,11 @@ export async function guardJsonPost(
   req: Request
 ): Promise<{ ok: true; data: Record<string, unknown> } | { ok: false; response: NextResponse }> {
   if (!checkRateLimit(getClientIp(req))) {
-    return {
-      ok: false,
-      response: NextResponse.json({ error: "Rate limit exceeded. Please retry in a moment." }, { status: 429, headers: NO_STORE }),
-    };
+    return { ok: false, response: jsonError("Rate limit exceeded. Please retry in a moment.", 429) };
   }
   const body = await readBoundedJson(req);
   if (!body.ok) {
-    return {
-      ok: false,
-      response: NextResponse.json({ error: body.error }, { status: body.status, headers: NO_STORE }),
-    };
+    return { ok: false, response: jsonError(body.error, body.status) };
   }
   return { ok: true, data: body.data };
 }

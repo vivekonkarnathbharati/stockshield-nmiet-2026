@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { memo, useMemo } from "react";
 import { Target, TrendingUp } from "lucide-react";
 import { computeBudgetFrontier, type BudgetFrontierResult } from "@/lib/engine/frontier";
 import type { SimulationSummary, SkuItem } from "@/lib/types";
@@ -99,7 +99,7 @@ function FrontierSummary({ frontier, budgetInr }: { frontier: BudgetFrontierResu
   );
 }
 
-export function BudgetFrontier({ simulation, skus, budgetInr, onSelectBudget }: BudgetFrontierProps) {
+export const BudgetFrontier = memo(function BudgetFrontier({ simulation, skus, budgetInr, onSelectBudget }: BudgetFrontierProps) {
   const frontier = useMemo(() => computeBudgetFrontier(simulation, skus), [simulation, skus]);
   const atSweetSpot = budgetInr === frontier.sweetSpotBudgetInr;
 
@@ -137,4 +137,4 @@ export function BudgetFrontier({ simulation, skus, budgetInr, onSelectBudget }: 
       )}
     </section>
   );
-}
+});

@@ -1,5 +1,6 @@
 "use client";
 
+import { memo } from "react";
 import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { StockShieldLogo } from "@/components/StockShieldLogo";
 
@@ -11,7 +12,7 @@ interface HeaderBarProps {
   activePresetLabel: string;
 }
 
-export function HeaderBar({
+export const HeaderBar = memo(function HeaderBar({
   sidebarOpen,
   onToggleSidebar,
   recalculating,
@@ -57,4 +58,4 @@ export function HeaderBar({
       </div>
     </header>
   );
-}
+});

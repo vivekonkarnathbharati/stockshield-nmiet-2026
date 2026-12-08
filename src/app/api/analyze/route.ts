@@ -3,7 +3,7 @@ import { generateTradeoffBrief } from "@/lib/ai/explainer";
 import { parseDisruptionMessage, parseWithDeterministicFallback } from "@/lib/ai/parser";
 import { buildTemplateBullets } from "@/lib/ai/template";
 import { runSimulationAndOptimize } from "@/lib/engine/knapsack";
-import { buildOptimizeInput, extractSimParams, guardJsonPost, NO_STORE } from "@/lib/security/simParams";
+import { buildOptimizeInput, extractSimParams, guardJsonPost, jsonError, NO_STORE } from "@/lib/security/simParams";
 import { hasPromptInjection, validateProposedShocks } from "@/lib/security/validator";
 import type { AnalyzeResponse } from "@/lib/types";
 
@@ -14,14 +14,12 @@ export async function POST(req: Request) {
   const guarded = await guardJsonPost(req);
   if (!guarded.ok) return guarded.response;
   const message = typeof guarded.data.message === "string" ? guarded.data.message.trim() : "";
-  if (!message) {
-    return NextResponse.json({ error: "Disruption message cannot be empty." }, { status: 400, headers: NO_STORE });
-  }
+  if (!message) return jsonError("Disruption message cannot be empty.", 400);
   if (message.length > MAX_MESSAGE_CHARS) {
-    return NextResponse.json({ error: `Disruption message exceeds ${MAX_MESSAGE_CHARS.toLocaleString("en-IN")} character limit.` }, { status: 400, headers: NO_STORE });
+    return jsonError(`Disruption message exceeds ${MAX_MESSAGE_CHARS.toLocaleString("en-IN")} character limit.`, 400);
   }
   if (hasPromptInjection(message)) {
-    return NextResponse.json({ error: "Suspicious instructions detected. Please submit a clean disruption message." }, { status: 400, headers: NO_STORE });
+    return jsonError("Suspicious instructions detected. Please submit a clean disruption message.", 400);
   }
 
   const p = extractSimParams(guarded.data);

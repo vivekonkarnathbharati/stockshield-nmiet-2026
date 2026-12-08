@@ -21,7 +21,36 @@ import type {
 
 export type { OptimizeInput };
 
-function evaluateBaseline(input: OptimizeInput, iterations: number, baseSeed: number) {
+type BaselineEval = {
+  metricsMap: Record<string, InventoryMetrics>;
+  skuResults: Record<string, SkuSimulation>;
+  candidates: CandidatePo[];
+  totalWeight: number;
+  weightedProbBefore: number;
+  weightedDaysBefore: number;
+  expectedLossBeforeInr: number;
+  atRiskSkuCount: number;
+};
+
+const EVAL_CACHE_MAX = 4;
+const evalBaselineCache = new Map<string, BaselineEval>();
+
+function buildEvalCacheKey(input: OptimizeInput, iterations: number, baseSeed: number): string {
+  const catalogSig =
+    input.skus === SKUS
+      ? "default"
+      : input.skus.map((s) => `${s.id}:${s.currentStock}:${s.onOrderQty}:${s.dailyDemandMean}:${s.baseLeadTimeDays}`).join("|");
+  return JSON.stringify([
+    catalogSig, input.shocks, input.serviceLevel, Boolean(input.allowExpedited),
+    input.expeditedEtaDays ?? null, input.expeditedPremiumPct ?? null, iterations, baseSeed,
+  ]);
+}
+
+function evaluateBaseline(input: OptimizeInput, iterations: number, baseSeed: number): BaselineEval {
+  const cacheKey = buildEvalCacheKey(input, iterations, baseSeed);
+  const cached = evalBaselineCache.get(cacheKey);
+  if (cached) return cached;
+
   const metricsMap: Record<string, InventoryMetrics> = {};
   const skuResults: Record<string, SkuSimulation> = {};
   const candidates: CandidatePo[] = [];
@@ -53,7 +82,13 @@ function evaluateBaseline(input: OptimizeInput, iterations: number, baseSeed: nu
     };
     candidates.push(...buildCandidates(sku, metrics, demandMatrix, iterations, inTransitEtaDays, beforeSim.stockoutProb, beforeSim.expectedStockoutDays, beforeSim.expectedLossInr, input));
   }
-  return { metricsMap, skuResults, candidates, totalWeight, weightedProbBefore, weightedDaysBefore, expectedLossBeforeInr, atRiskSkuCount };
+  const result: BaselineEval = { metricsMap, skuResults, candidates, totalWeight, weightedProbBefore, weightedDaysBefore, expectedLossBeforeInr, atRiskSkuCount };
+  if (evalBaselineCache.size >= EVAL_CACHE_MAX) {
+    const oldest = evalBaselineCache.keys().next().value;
+    if (oldest) evalBaselineCache.delete(oldest);
+  }
+  evalBaselineCache.set(cacheKey, result);
+  return result;
 }
 
 function findBestUpgrade(chosen: Map<string, CandidatePo>, bySku: Map<string, CandidatePo[]>, remainingBudget: number) {
@@ -89,7 +124,8 @@ function upgradeChosenPos(chosen: Map<string, CandidatePo>, allCandidates: Candi
   return used;
 }
 
-function selectGreedyPos(candidates: CandidatePo[], skuResults: Record<string, SkuSimulation>, budgetInr: number, iterations: number) {
+function selectGreedyPos(candidates: CandidatePo[], baseSkuResults: Record<string, SkuSimulation>, budgetInr: number, iterations: number) {
+  const skuResults: Record<string, SkuSimulation> = { ...baseSkuResults };
   const sorted = [...candidates].sort((a, b) => b.benefitPerRupee - a.benefitPerRupee);
   const fullChosen = new Map<string, CandidatePo>();
   for (const cand of sorted) { if (!fullChosen.has(cand.sku.id)) fullChosen.set(cand.sku.id, cand); }
@@ -125,7 +161,7 @@ function selectGreedyPos(candidates: CandidatePo[], skuResults: Record<string, S
         expectedLossAvoidedInr: cand.lossAvoidedInr, benefitPerRupee: Number(cand.benefitPerRupee.toFixed(2)),
       };
     });
-  return { capitalUsedInr, recommendations, frontierSteps };
+  return { capitalUsedInr, recommendations, frontierSteps, skuResults };
 }
 
 /** Evaluates all SKUs via seeded CRN Monte Carlo and optimizes PO tiers within budget. */
@@ -135,13 +171,13 @@ export function runSimulationAndOptimize(input: OptimizeInput): SimulationSummar
   const budgetInr = Math.max(0, input.budgetInr);
   const baselineNormal = input.shocks.length > 0 ? computeNormalBaseline(input.skus, input.serviceLevel, iterations, baseSeed) : undefined;
   const base = evaluateBaseline(input, iterations, baseSeed);
-  const { capitalUsedInr, recommendations, frontierSteps } = selectGreedyPos(base.candidates, base.skuResults, budgetInr, iterations);
+  const { capitalUsedInr, recommendations, frontierSteps, skuResults } = selectGreedyPos(base.candidates, base.skuResults, budgetInr, iterations);
 
   let weightedProbAfter = 0;
   let weightedDaysAfter = 0;
   let expectedLossAfterInr = 0;
   for (const sku of input.skus) {
-    const res = base.skuResults[sku.id];
+    const res = skuResults[sku.id];
     weightedProbAfter += res.stockoutProbAfter * sku.lineStopCostPerDayInr;
     weightedDaysAfter += (res.expectedStockoutDaysAfter ?? 0) * sku.lineStopCostPerDayInr;
     expectedLossAfterInr += res.expectedLossAfterInr;
@@ -157,7 +193,7 @@ export function runSimulationAndOptimize(input: OptimizeInput): SimulationSummar
     expectedLossBeforeInr: base.expectedLossBeforeInr, expectedLossAfterInr,
     expectedLossAvoidedInr: Math.max(0, base.expectedLossBeforeInr - expectedLossAfterInr),
     skusProtectedCount: recommendations.length, probReducedCount, atRiskSkuCount: base.atRiskSkuCount,
-    simulationIterations: iterations, recommendations, frontierSteps, skuResults: base.skuResults,
+    simulationIterations: iterations, recommendations, frontierSteps, skuResults,
     abcXyzMap: input.skus === SKUS ? PRECOMPUTED_ABC_XYZ : classifyAbcXyz(input.skus), metricsMap: base.metricsMap,
   };
 }

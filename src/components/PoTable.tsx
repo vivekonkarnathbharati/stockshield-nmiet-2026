@@ -1,9 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { memo, useState } from "react";
 import { Check, Copy, MessageSquareText } from "lucide-react";
 import { PoMessageModal } from "@/components/PoMessageModal";
 import { ResidualRiskBox } from "@/components/ResidualRiskBar";
+import { useCopyToClipboard } from "@/hooks/useCopyToClipboard";
 import { buildCfoBrief } from "@/lib/export/cfoBrief";
 import type { AbcXyzClass, PoRecommendation, SimulationSummary, SkuItem, SkuSimulation } from "@/lib/types";
 
@@ -106,12 +107,11 @@ function PoTableHeader({
   );
 }
 
-export function PoTable({ skus, recommendations, skuResults, abcXyzMap, budgetInr, capitalUsedInr, simulation, selectedSkuId, allowExpedited, onEnableExpedited, onSelectSku }: PoTableProps) {
+export const PoTable = memo(function PoTable({ skus, recommendations, skuResults, abcXyzMap, budgetInr, capitalUsedInr, simulation, selectedSkuId, allowExpedited, onEnableExpedited, onSelectSku }: PoTableProps) {
   const [draftRec, setDraftRec] = useState<PoRecommendation | null>(null);
-  const [copiedBrief, setCopiedBrief] = useState(false);
+  const { copied: copiedBrief, copy } = useCopyToClipboard();
 
   const handleCopyBrief = () => {
-    if (typeof navigator === "undefined" || !navigator.clipboard) return;
     const summary: SimulationSummary = simulation ?? {
       budgetInr, capitalUsedInr, expeditedEnabled: recommendations.some((r) => r.isExpedited),
       weightedRiskBeforePct: 0, weightedRiskAfterPct: 0,
@@ -123,10 +123,7 @@ export function PoTable({ skus, recommendations, skuResults, abcXyzMap, budgetIn
       atRiskSkuCount: Object.values(skuResults).filter((r) => r.stockoutProbBefore > 0.05).length,
       simulationIterations: 500, recommendations, skuResults, abcXyzMap, metricsMap: {},
     };
-    void navigator.clipboard.writeText(buildCfoBrief(summary)).then(() => {
-      setCopiedBrief(true);
-      setTimeout(() => setCopiedBrief(false), 1800);
-    });
+    void copy(buildCfoBrief(summary));
   };
 
   return (
@@ -159,4 +156,4 @@ export function PoTable({ skus, recommendations, skuResults, abcXyzMap, budgetIn
       <PoMessageModal open={draftRec !== null} rec={draftRec} onClose={() => setDraftRec(null)} />
     </section>
   );
-}
+});

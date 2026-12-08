@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { memo, useState } from "react";
 import { CheckCircle2, FileText, Info, ShieldCheck } from "lucide-react";
 import { AuditDetailModal } from "@/components/AuditDetailModal";
 import type { AuditEntry, PoRecommendation } from "@/lib/types";
@@ -79,7 +79,7 @@ function AuditListSection({ auditLog }: { auditLog: AuditEntry[] }) {
   );
 }
 
-export function AuditPanel({
+export const AuditPanel = memo(function AuditPanel({
   auditLog, source, fallbackReason, explanationBullets, explanationSource, simulationIterations, skuCount, topRecommendation,
 }: AuditPanelProps) {
   const [detailsOpen, setDetailsOpen] = useState(false);
@@ -124,4 +124,4 @@ export function AuditPanel({
       />
     </section>
   );
-}
+});

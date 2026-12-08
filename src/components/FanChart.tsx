@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { memo, useMemo, useState } from "react";
 import type { DailyBand, InventoryMetrics, PoRecommendation, SkuItem, SkuSimulation } from "@/lib/types";
 
 interface FanChartProps {
@@ -101,7 +101,15 @@ function FanChartSvg({
   selectedSkuId: string; skuResult: SkuSimulation; safetyStock: number; etaDay?: number; activeDay: number; onHoverDay: (d: number) => void;
 }) {
   const len = skuResult.bandsAfter.length;
-  const maxVal = Math.max(...skuResult.bandsBefore.map((b) => b.p90), ...skuResult.bandsAfter.map((b) => b.p90), safetyStock, 10);
+  const { maxVal, bandPoly, beforePoly, afterPoly } = useMemo(() => {
+    const mv = Math.max(...skuResult.bandsBefore.map((b) => b.p90), ...skuResult.bandsAfter.map((b) => b.p90), safetyStock, 10);
+    return {
+      maxVal: mv,
+      bandPoly: buildBandPolygon(skuResult.bandsAfter, mv),
+      beforePoly: buildPolyline(skuResult.bandsBefore, "p50", mv),
+      afterPoly: buildPolyline(skuResult.bandsAfter, "p50", mv),
+    };
+  }, [skuResult.bandsBefore, skuResult.bandsAfter, safetyStock]);
   const ssY = valY(safetyStock, maxVal);
   const etaX = etaDay && etaDay <= 30 ? dayX(etaDay - 1, len) : null;
   const dayIdx = Math.min(len - 1, Math.max(0, activeDay - 1));
@@ -125,9 +133,9 @@ function FanChartSvg({
         <line x1={PAD_L} y1={ssY} x2={W - PAD_R} y2={ssY} stroke="var(--chart-safety)" strokeDasharray="4 3" strokeWidth="1" />
         <text x="56" y={ssLabelY} fontSize="11" fill="var(--chart-safety)">Safety stock ({safetyStock})</text>
         {etaX !== null && (<><line x1={etaX} y1={PAD_T} x2={etaX} y2={H - PAD_B} stroke="var(--chart-eta)" strokeDasharray="3 3" strokeWidth="1.5" /><text x={Math.min(W - 125, etaX + 4)} y="26" fontSize="11" fontWeight="bold" fill="var(--chart-eta)">PO arrives (Day {etaDay})</text></>)}
-        <polygon points={buildBandPolygon(skuResult.bandsAfter, maxVal)} fill="var(--chart-with-po-band)" />
-        <polyline fill="none" stroke="var(--chart-without-po)" strokeWidth="2" strokeDasharray="5 3" points={buildPolyline(skuResult.bandsBefore, "p50", maxVal)} />
-        <polyline fill="none" stroke="var(--chart-with-po)" strokeWidth="2.5" points={buildPolyline(skuResult.bandsAfter, "p50", maxVal)} />
+        <polygon points={bandPoly} fill="var(--chart-with-po-band)" />
+        <polyline fill="none" stroke="var(--chart-without-po)" strokeWidth="2" strokeDasharray="5 3" points={beforePoly} />
+        <polyline fill="none" stroke="var(--chart-with-po)" strokeWidth="2.5" points={afterPoly} />
         <line x1={curX} y1={PAD_T} x2={curX} y2={H - PAD_B} stroke="var(--chart-axis)" strokeOpacity="0.45" strokeWidth="1" />
         {bPoint && <circle cx={curX} cy={valY(bPoint.p50, maxVal)} r="4" fill="var(--chart-without-po)" />}
         {aPoint && <circle cx={curX} cy={valY(aPoint.p50, maxVal)} r="4.5" fill="var(--chart-with-po)" />}
@@ -144,7 +152,7 @@ function FanChartSvg({
   );
 }
 
-export function FanChart({ skus, selectedSkuId, onSelectSku, skuResult, metrics, recommendation }: FanChartProps) {
+export const FanChart = memo(function FanChart({ skus, selectedSkuId, onSelectSku, skuResult, metrics, recommendation }: FanChartProps) {
   const firstZeroBefore = skuResult.bandsBefore.find((b) => b.p50 <= 0)?.day;
   const [scrubDay, setScrubDay] = useState(recommendation?.etaDays && recommendation.etaDays <= 30 ? recommendation.etaDays : 15);
   const currentSku = skus.find((s) => s.id === selectedSkuId);
@@ -171,4 +179,4 @@ export function FanChart({ skus, selectedSkuId, onSelectSku, skuResult, metrics,
       <FanChartTable skuResult={skuResult} />
     </section>
   );
-}
+});

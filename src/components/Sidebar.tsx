@@ -1,5 +1,6 @@
 "use client";
 
+import { memo } from "react";
 import { Download, Link2, RotateCcw, Settings } from "lucide-react";
 import { PRESET_SCENARIOS } from "@/data/presets";
 import type { ServiceLevel } from "@/lib/types";
@@ -118,7 +119,7 @@ function ActionsSection({ onExportCsv, hasRecommendations, onOpenSettings, onOpe
   );
 }
 
-export function Sidebar(props: SidebarProps) {
+export const Sidebar = memo(function Sidebar(props: SidebarProps) {
   return (
     <aside id="controls-sidebar" aria-label="Simulation Controls Sidebar" className={`${props.open ? "block" : "hidden"} w-full shrink-0 border-b border-slate-200 bg-white p-4 lg:sticky lg:top-[61px] lg:max-h-[calc(100vh-61px)] lg:w-72 lg:self-start lg:overflow-y-auto lg:border-b-0 lg:border-r`}>
       <div className="space-y-5">
@@ -136,4 +137,4 @@ export function Sidebar(props: SidebarProps) {
       </div>
     </aside>
   );
-}
+});

@@ -15,6 +15,28 @@ interface ModalDialogProps {
   children: React.ReactNode;
 }
 
+function useModalEffects(open: boolean, onClose: () => void, closeRef: React.RefObject<HTMLButtonElement | null>) {
+  const onCloseRef = useRef(onClose);
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  });
+  useEffect(() => {
+    if (open) closeRef.current?.focus();
+  }, [open, closeRef]);
+  useEffect(() => {
+    if (!open) return;
+    document.body.style.overflow = "hidden";
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onCloseRef.current();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = "";
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+}
+
 /** Accessible modal wrapper with focus management, Escape key close, and scroll lock. */
 export function ModalDialog({
   open,
@@ -28,23 +50,7 @@ export function ModalDialog({
   children,
 }: ModalDialogProps) {
   const closeRef = useRef<HTMLButtonElement>(null);
-
-  useEffect(() => {
-    if (open) closeRef.current?.focus();
-  }, [open]);
-
-  useEffect(() => {
-    if (!open) return;
-    document.body.style.overflow = "hidden";
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => {
-      document.body.style.overflow = "";
-      window.removeEventListener("keydown", onKey);
-    };
-  }, [open, onClose]);
+  useModalEffects(open, onClose, closeRef);
 
   if (!open) return null;
   const Heading = titleTag;

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { AlertCircle, Check, Copy, MessageCircle } from "lucide-react";
 import { ModalDialog } from "@/components/ModalDialog";
+import { useCopyToClipboard } from "@/hooks/useCopyToClipboard";
 import { buildDraftText, type DraftIntent, type DraftLang } from "@/lib/export/poMessageDrafts";
 import type { PoRecommendation } from "@/lib/types";
 
@@ -77,19 +78,12 @@ function DraftActionsBar({ copied, waHref, onCopy }: { copied: boolean; waHref: 
 export function PoMessageModal({ open, rec, onClose }: PoMessageModalProps) {
   const [intent, setIntent] = useState<DraftIntent>("expedite");
   const [lang, setLang] = useState<DraftLang>("en");
-  const [copied, setCopied] = useState(false);
+  const { copied, copy, resetCopied } = useCopyToClipboard();
 
   if (!open || !rec) return null;
 
   const draft = buildDraftText(rec, intent, lang);
   const waHref = `https://wa.me/?text=${encodeURIComponent(draft)}`;
-  const handleCopy = () => {
-    if (typeof navigator === "undefined" || !navigator.clipboard) return;
-    void navigator.clipboard.writeText(draft).then(() => {
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1800);
-    });
-  };
 
   return (
     <ModalDialog
@@ -102,8 +96,8 @@ export function PoMessageModal({ open, rec, onClose }: PoMessageModalProps) {
     >
       <div className="mt-4 space-y-3">
         <PoFactsBar rec={rec} />
-        <OptionGroup label="Message Intent" options={INTENTS} value={intent} onChange={(v) => { setCopied(false); setIntent(v); }} />
-        <OptionGroup label="Language" options={LANGS} value={lang} onChange={(v) => { setCopied(false); setLang(v); }} />
+        <OptionGroup label="Message Intent" options={INTENTS} value={intent} onChange={(v) => { resetCopied(); setIntent(v); }} />
+        <OptionGroup label="Language" options={LANGS} value={lang} onChange={(v) => { resetCopied(); setLang(v); }} />
         <div>
           <label htmlFor="po-draft-preview" className="block text-[11px] font-bold uppercase tracking-wide text-slate-600">Generated Draft</label>
           <textarea id="po-draft-preview" readOnly value={draft} className="mt-1.5 h-36 w-full resize-none rounded-lg border border-slate-300 bg-slate-50 p-3 text-xs leading-relaxed text-slate-900 focus:border-[#4f46e5] focus:outline-none" />
@@ -112,7 +106,7 @@ export function PoMessageModal({ open, rec, onClose }: PoMessageModalProps) {
           <AlertCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           Review commercial terms before sending.
         </p>
-        <DraftActionsBar copied={copied} waHref={waHref} onCopy={handleCopy} />
+        <DraftActionsBar copied={copied} waHref={waHref} onCopy={() => void copy(draft)} />
       </div>
     </ModalDialog>
   );

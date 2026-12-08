@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Eraser, Mic, MicOff, Paperclip, Sparkles } from "lucide-react";
-import type { VoiceLang } from "@/components/SettingsModal";
+import type { VoiceLang } from "@/lib/types";
 
 interface VoiceAndFileBarProps {
   voiceLang: VoiceLang;

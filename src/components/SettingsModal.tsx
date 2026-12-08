@@ -2,9 +2,9 @@
 
 import { Moon, RotateCcw, Sun } from "lucide-react";
 import { ModalDialog } from "@/components/ModalDialog";
+import type { ThemeMode, VoiceLang } from "@/lib/types";
 
-export type VoiceLang = "en-IN" | "hi-IN" | "mr-IN";
-export type ThemeMode = "dark" | "light";
+export type { ThemeMode, VoiceLang };
 
 interface SettingsModalProps {
   open: boolean;

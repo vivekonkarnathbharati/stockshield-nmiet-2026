@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { AuditPanel } from "@/components/AuditPanel";
 import { BudgetFrontier } from "@/components/BudgetFrontier";
 import { ContinuityTimeline } from "@/components/ContinuityTimeline";
@@ -76,15 +76,16 @@ export function StockShieldWorkspace({ initialSimulation }: { initialSimulation:
   const { theme, onThemeChange } = useThemeMode();
   const activePresetLabel = PRESET_SCENARIOS.find((p) => p.id === s.activePresetId)?.label ?? "Custom Disruption";
 
-  const handleInspectSku = (skuId: string) => {
-    s.setSelectedSkuId(skuId);
-    setActiveTab("simulator");
-  };
+  const { setSelectedSkuId } = s;
+  const handleInspectSku = useCallback((skuId: string) => { setSelectedSkuId(skuId); setActiveTab("simulator"); }, [setSelectedSkuId]);
+  const toggleSidebar = useCallback(() => setSidebarOpen((p) => !p), [setSidebarOpen]);
+  const closeSettings = useCallback(() => setSettingsOpen(false), []);
+  const closeShare = useCallback(() => setShareOpen(false), []);
 
   return (
     <div className="flex min-h-screen w-full flex-col bg-slate-50 text-slate-900">
       <HeaderBar
-        sidebarOpen={sidebarOpen} onToggleSidebar={() => setSidebarOpen((p) => !p)}
+        sidebarOpen={sidebarOpen} onToggleSidebar={toggleSidebar}
         recalculating={s.recalculating} simIterations={s.simIterations} activePresetLabel={activePresetLabel}
       />
       <div className="flex w-full flex-1 flex-col lg:flex-row">
@@ -117,8 +118,8 @@ export function StockShieldWorkspace({ initialSimulation }: { initialSimulation:
         </main>
       </div>
       <WorkspaceModals
-        s={s} settingsOpen={settingsOpen} onCloseSettings={() => setSettingsOpen(false)}
-        shareOpen={shareOpen} onCloseShare={() => setShareOpen(false)}
+        s={s} settingsOpen={settingsOpen} onCloseSettings={closeSettings}
+        shareOpen={shareOpen} onCloseShare={closeShare}
         theme={theme} onThemeChange={onThemeChange} activePresetLabel={activePresetLabel}
       />
       <footer className="border-t border-slate-200 bg-white px-4 py-3 text-center text-xs text-slate-500">

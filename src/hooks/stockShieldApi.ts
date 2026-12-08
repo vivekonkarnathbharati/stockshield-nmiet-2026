@@ -2,10 +2,9 @@ import { PRESET_SCENARIOS } from "@/data/presets";
 import { validateStructuredShocks } from "@/lib/security/validator";
 import type {
   AnalyzeResponse, AuditEntry, PoRecommendation, PresetScenario,
-  ServiceLevel, SimulationSummary, SkuItem, SupplyShock,
+  ServiceLevel, SimulationSummary, SkuItem, SupplyShock, VoiceLang,
 } from "@/lib/types";
 import type { CsvImportSummary } from "@/lib/engine/csvImport";
-import type { VoiceLang } from "@/components/SettingsModal";
 
 export interface WorkspaceState {
   activePresetId: string;
@@ -144,5 +143,9 @@ export function writeUrlScenario(st: WorkspaceState) {
     const compact = JSON.stringify(st.shocks.map((s) => ({ targetType: s.targetType, targetId: s.targetId, delayDays: s.delayDays, demandMultiplier: s.demandMultiplier })));
     if (compact.length <= 1400) q.set("shocks", compact);
   }
-  window.history.replaceState(null, "", `?${q.toString()}`);
+  try {
+    window.history.replaceState(null, "", `?${q.toString()}`);
+  } catch {
+    // Ignore SecurityError when browsers throttle rapid replaceState calls.
+  }
 }

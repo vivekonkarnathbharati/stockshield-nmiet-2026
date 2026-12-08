@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
 import { Check, Copy, Mail, MessageCircle, Share2 } from "lucide-react";
 import { ModalDialog } from "@/components/ModalDialog";
+import { useCopyToClipboard } from "@/hooks/useCopyToClipboard";
 
 interface ShareModalProps {
   open: boolean;
@@ -27,20 +27,14 @@ function ShareChannelRow({ waHref, mailHref, onNativeShare }: { waHref: string; 
 }
 
 export function ShareModal({ open, onClose, scenarioLabel }: ShareModalProps) {
-  const [copied, setCopied] = useState(false);
+  const { copied, copy } = useCopyToClipboard();
 
   const shareUrl = typeof window !== "undefined" ? window.location.href : "https://stockshield-nmiet-2026.vercel.app/";
   const shareText = `StockShield Scenario (${scenarioLabel}): ${shareUrl}`;
   const waHref = `https://wa.me/?text=${encodeURIComponent(shareText)}`;
   const mailHref = `mailto:?subject=${encodeURIComponent(`StockShield Scenario: ${scenarioLabel}`)}&body=${encodeURIComponent(shareText)}`;
 
-  const handleCopy = () => {
-    if (typeof navigator === "undefined" || !navigator.clipboard) return;
-    void navigator.clipboard.writeText(shareUrl).then(() => {
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1800);
-    });
-  };
+  const handleCopy = () => void copy(shareUrl);
 
   const handleNativeShare = () => {
     if (typeof navigator !== "undefined" && navigator.share) {

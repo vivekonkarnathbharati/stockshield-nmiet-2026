@@ -1,5 +1,6 @@
 "use client";
 
+import { memo } from "react";
 import { IndianRupee, PackageCheck, ShieldAlert, Wallet } from "lucide-react";
 import { fmtInr } from "@/lib/format";
 import type { SimulationSummary } from "@/lib/types";
@@ -32,7 +33,7 @@ function KpiCard({
   );
 }
 
-export function ImpactStrip({ simulation }: { simulation: SimulationSummary }) {
+export const ImpactStrip = memo(function ImpactStrip({ simulation }: { simulation: SimulationSummary }) {
   const budgetPct = simulation.budgetInr > 0 ? Math.min(100, Math.round((simulation.capitalUsedInr / simulation.budgetInr) * 100)) : 0;
   const riskDelta = Math.max(0, Number((simulation.weightedRiskBeforePct - simulation.weightedRiskAfterPct).toFixed(1)));
 
@@ -92,4 +93,4 @@ export function ImpactStrip({ simulation }: { simulation: SimulationSummary }) {
       />
     </section>
   );
-}
+});

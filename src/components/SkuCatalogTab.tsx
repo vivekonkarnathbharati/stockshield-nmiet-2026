@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { memo, useMemo, useState } from "react";
 import { Download, RotateCcw, Upload } from "lucide-react";
 import { SAMPLE_SKU_CSV, type CsvImportSummary } from "@/lib/engine/csvImport";
 import type { SimulationSummary, SkuCategory, SkuItem } from "@/lib/types";
@@ -120,7 +120,7 @@ function CatalogFilters({
   );
 }
 
-export function SkuCatalogTab(props: SkuCatalogTabProps) {
+export const SkuCatalogTab = memo(function SkuCatalogTab(props: SkuCatalogTabProps) {
   const [search, setSearch] = useState("");
   const [sortBy, setSortBy] = useState<SortKey>("risk");
   const [supplier, setSupplier] = useState<string>("ALL");
@@ -180,4 +180,4 @@ export function SkuCatalogTab(props: SkuCatalogTabProps) {
       </div>
     </section>
   );
-}
+});
