@@ -5,7 +5,7 @@ import { runSimulationAndOptimize } from "@/lib/engine/knapsack";
 
 describe("knapsack optimizer", () => {
   it("never exceeds the available working capital budget", () => {
-    const preset = PRESET_SCENARIOS[3]; // Working Capital Crunch ₹90k
+    const preset = PRESET_SCENARIOS[3]; // Working Capital Crunch ₹2L
     const result = runSimulationAndOptimize({
       skus: SKUS,
       shocks: preset.shocks,

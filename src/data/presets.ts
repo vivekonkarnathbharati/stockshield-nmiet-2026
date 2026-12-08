@@ -77,7 +77,7 @@ export const PRESET_SCENARIOS: readonly PresetScenario[] = [
     budgetInr: 200000,
     serviceLevel: 95,
     sampleMessage:
-      "Chakan Foundry delayed 8 days and imported sensors delayed 10 days; finance capped this week's PO budget at 90k.",
+      "Chakan Foundry delayed 8 days and imported sensors delayed 10 days; finance capped this week's PO budget at ₹2L.",
     shocks: [
       {
         targetType: "supplier",

@@ -38,7 +38,7 @@ Using an **"AI Proposes, App Decides"** architecture:
 | **Intelligent Logical Decision-Making** | ABC-XYZ matrix, EOQ, Safety Stock, ROP, seeded CRN Monte Carlo, greedy PO optimizer | `src/lib/engine/*.ts` |
 | **AI Where It Adds Genuine Value** | Gemini shock extraction + isolated executive trade-off brief with deterministic fallbacks | `src/lib/ai/*.ts`, `src/app/api/analyze/route.ts` |
 | **Security & Responsible Implementation** | Server-only API key, `20 KB` body cap (`413`), IP rate limiter, validator & quote verification | `src/lib/security/*.ts`, `next.config.ts` |
-| **Code Quality & Testing** | ESLint enforced (`complexity <= 15`, `max-lines <= 250`), 27 Vitest/RTL tests across 7 test files + live smoke script | `eslint.config.mjs`, `src/__tests__/*`, `scripts/smoke.ts` |
+| **Code Quality & Testing** | ESLint enforced (`complexity <= 15`, `max-lines <= 250`), 30 Vitest/RTL tests across 8 test files + live smoke script | `eslint.config.mjs`, `src/__tests__/*`, `scripts/smoke.ts` |
 
 ---
 
@@ -83,10 +83,13 @@ src/
 ├── components/
 │   ├── AuditDetailModal.tsx
 │   ├── AuditPanel.tsx
+│   ├── BudgetFrontier.tsx
+│   ├── ContinuityTimeline.tsx
 │   ├── DisruptionPanel.tsx
 │   ├── FanChart.tsx
 │   ├── HeaderBar.tsx
 │   ├── ImpactStrip.tsx
+│   ├── PoMessageModal.tsx
 │   ├── PoTable.tsx
 │   ├── PortfolioMatrixTab.tsx
 │   ├── SettingsModal.tsx

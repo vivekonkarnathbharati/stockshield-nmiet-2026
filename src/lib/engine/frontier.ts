@@ -33,7 +33,8 @@ export function computeBudgetFrontier(
   simulation: SimulationSummary,
   skus?: readonly SkuItem[]
 ): BudgetFrontierResult {
-  const ordered = [...simulation.recommendations].sort((a, b) => b.benefitPerRupee - a.benefitPerRupee);
+  const source = simulation.frontierSteps ?? simulation.recommendations;
+  const ordered = [...source].sort((a, b) => (b.expectedLossAvoidedInr / Math.max(1, b.totalCostInr)) - (a.expectedLossAvoidedInr / Math.max(1, a.totalCostInr)));
   const unfundedAtRiskCount = countUnfundedAtRisk(simulation, skus);
 
   if (ordered.length === 0) {
@@ -69,7 +70,7 @@ export function computeBudgetFrontier(
   }
 
   const knee = rawSteps[kneeIndex];
-  const sweetSpotBudgetInr = Math.min(1_000_000, Math.max(50_000, Math.ceil(knee.cumCostInr / 5_000) * 5_000));
+  const sweetSpotBudgetInr = Math.min(1_000_000, Math.max(50_000, Math.ceil(knee.cumCostInr / 10_000) * 10_000));
   return {
     steps: rawSteps, kneeIndex,
     sweetSpotCostInr: knee.cumCostInr, sweetSpotAvoidedInr: knee.cumAvoidedInr,

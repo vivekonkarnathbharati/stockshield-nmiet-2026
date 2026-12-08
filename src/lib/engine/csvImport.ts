@@ -190,9 +190,13 @@ function sanitizeOneSku(item: unknown): SkuItem | null {
 export function sanitizeCustomSkus(raw: unknown): SkuItem[] | null {
   if (!Array.isArray(raw) || raw.length === 0) return null;
   const out: SkuItem[] = [];
+  const seen = new Set<string>();
   for (const item of raw.slice(0, MAX_CUSTOM_SKUS)) {
     const sku = sanitizeOneSku(item);
-    if (sku) out.push(sku);
+    if (sku && !seen.has(sku.id)) {
+      seen.add(sku.id);
+      out.push(sku);
+    }
   }
   return out.length > 0 ? out : null;
 }

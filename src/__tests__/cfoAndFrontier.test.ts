@@ -48,6 +48,7 @@ describe("cfoBrief, budget frontier, and dirty-input guardrails", () => {
 
     const oneStepZeroAvoided = {
       ...sim,
+      frontierSteps: undefined,
       recommendations: [{ ...sim.recommendations[0], expectedLossAvoidedInr: 0 }],
     };
     const edge = computeBudgetFrontier(oneStepZeroAvoided, SKUS);

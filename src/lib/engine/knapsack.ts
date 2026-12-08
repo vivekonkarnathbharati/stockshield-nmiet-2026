@@ -67,8 +67,11 @@ function buildCandidates(
   const threeDay = Math.max(1, Math.round(metrics.effectiveDailyDemand * 3));
   const sevenDay = Math.max(1, Math.round(metrics.effectiveDailyDemand * 7));
   const halfEoq = Math.max(1, Math.round(metrics.eoq * 0.5));
-  const slOrderQty = Math.max(1, Math.round(metrics.reorderPoint - (sku.currentStock + sku.onOrderQty)));
-  const tiers = Array.from(new Set([threeDay, sevenDay, halfEoq, Math.max(1, metrics.eoq), slOrderQty]));
+  const rawSlQty = Math.round(metrics.reorderPoint - (sku.currentStock + sku.onOrderQty));
+  const tiers = Array.from(new Set([
+    threeDay, sevenDay, halfEoq, Math.max(1, metrics.eoq),
+    ...(rawSlQty >= Math.max(1, Math.round(metrics.effectiveDailyDemand)) ? [rawSlQty] : []),
+  ]));
   const list: CandidatePo[] = [];
 
   for (const qty of tiers) {
@@ -143,7 +146,7 @@ function findBestUpgrade(chosen: Map<string, CandidatePo>, bySku: Map<string, Ca
   let best: { cand: CandidatePo; deltaCost: number; roi: number } | null = null;
   for (const [skuId, cur] of chosen.entries()) {
     for (const next of bySku.get(skuId) ?? []) {
-      if (next.isExpedited !== cur.isExpedited || next.lossAvoidedInr <= cur.lossAvoidedInr) continue;
+      if (next.lossAvoidedInr <= cur.lossAvoidedInr) continue;
       if (next.probAfter > cur.probAfter || next.daysAfter > cur.daysAfter) continue;
       const deltaCost = next.totalCostInr - cur.totalCostInr;
       if (deltaCost > remainingBudget) continue;
@@ -173,6 +176,11 @@ function upgradeChosenPos(chosen: Map<string, CandidatePo>, allCandidates: Candi
 
 function selectGreedyPos(candidates: CandidatePo[], skuResults: Record<string, SkuSimulation>, budgetInr: number, iterations: number) {
   const sorted = [...candidates].sort((a, b) => b.benefitPerRupee - a.benefitPerRupee);
+  const fullChosen = new Map<string, CandidatePo>();
+  for (const cand of sorted) { if (!fullChosen.has(cand.sku.id)) fullChosen.set(cand.sku.id, cand); }
+  const frontierSteps = Array.from(fullChosen.values()).map((c) => ({
+    skuId: c.sku.id, skuName: c.sku.name, totalCostInr: c.totalCostInr, expectedLossAvoidedInr: c.lossAvoidedInr,
+  }));
   let capitalUsedInr = 0;
   const chosen = new Map<string, CandidatePo>();
 
@@ -202,7 +210,7 @@ function selectGreedyPos(candidates: CandidatePo[], skuResults: Record<string, S
         expectedLossAvoidedInr: cand.lossAvoidedInr, benefitPerRupee: Number(cand.benefitPerRupee.toFixed(2)),
       };
     });
-  return { capitalUsedInr, recommendations };
+  return { capitalUsedInr, recommendations, frontierSteps };
 }
 
 /** Evaluates all SKUs via seeded CRN Monte Carlo and optimizes PO tiers within budget. */
@@ -212,7 +220,7 @@ export function runSimulationAndOptimize(input: OptimizeInput): SimulationSummar
   const budgetInr = Math.max(0, input.budgetInr);
   const baselineNormal = input.shocks.length > 0 ? computeNormalBaseline(input.skus, input.serviceLevel, iterations, baseSeed) : undefined;
   const base = evaluateBaseline(input, iterations, baseSeed);
-  const { capitalUsedInr, recommendations } = selectGreedyPos(base.candidates, base.skuResults, budgetInr, iterations);
+  const { capitalUsedInr, recommendations, frontierSteps } = selectGreedyPos(base.candidates, base.skuResults, budgetInr, iterations);
 
   let weightedProbAfter = 0;
   let weightedDaysAfter = 0;
@@ -234,7 +242,7 @@ export function runSimulationAndOptimize(input: OptimizeInput): SimulationSummar
     expectedLossBeforeInr: base.expectedLossBeforeInr, expectedLossAfterInr,
     expectedLossAvoidedInr: Math.max(0, base.expectedLossBeforeInr - expectedLossAfterInr),
     skusProtectedCount: recommendations.length, probReducedCount, atRiskSkuCount: base.atRiskSkuCount,
-    simulationIterations: iterations, recommendations, skuResults: base.skuResults,
+    simulationIterations: iterations, recommendations, frontierSteps, skuResults: base.skuResults,
     abcXyzMap: classifyAbcXyz(input.skus), metricsMap: base.metricsMap,
   };
 }

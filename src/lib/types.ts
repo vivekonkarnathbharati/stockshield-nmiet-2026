@@ -137,6 +137,7 @@ export interface SimulationSummary {
   atRiskSkuCount: number;
   simulationIterations: number;
   recommendations: PoRecommendation[];
+  frontierSteps?: Array<{ skuId: string; skuName: string; totalCostInr: number; expectedLossAvoidedInr: number }>;
   skuResults: Record<string, SkuSimulation>;
   abcXyzMap: Record<string, AbcXyzClass>;
   metricsMap: Record<string, InventoryMetrics>;

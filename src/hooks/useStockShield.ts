@@ -50,7 +50,7 @@ function buildSimpleSetters(setSt: React.Dispatch<React.SetStateAction<Workspace
     setExpeditedPremiumPct: (expeditedPremiumPct: number) => setSt((p) => ({ ...p, expeditedPremiumPct })),
     setVoiceLang: (voiceLang: VoiceLang) => setSt((p) => ({ ...p, voiceLang })),
     setSelectedSkuId: (selectedSkuId: string) => setSt((p) => ({ ...p, selectedSkuId })),
-    removeShock: (idx: number) => setSt((p) => ({ ...p, shocks: p.shocks.filter((_, i) => i !== idx) })),
+    removeShock: (idx: number) => setSt((p) => ({ ...p, activePresetId: "custom", shocks: p.shocks.filter((_, i) => i !== idx) })),
   };
 }
 
@@ -93,6 +93,7 @@ export function useStockShield(initialSimulation: SimulationSummary) {
   const [simError, setSimError] = useState<string | null>(null);
   const [csvError, setCsvError] = useState<string | null>(null);
   const syncSeqRef = useRef(0);
+  const analyzeSeqRef = useRef(0);
   const abortRef = useRef<AbortController | null>(null);
   const syncedKeyRef = useRef<string>(buildSimKey(createInitialState(initialSimulation)));
   const stRef = useRef(st);
@@ -116,20 +117,24 @@ export function useStockShield(initialSimulation: SimulationSummary) {
     const cur = stRef.current;
     const trimmed = cur.message.trim();
     if (!trimmed) return setError("Please paste a supplier email or disruption note first.");
+    const aSeq = ++analyzeSeqRef.current;
     setLoading(true);
     setError(null);
     const result = await fetchAnalysis(cur, trimmed);
+    if (aSeq !== analyzeSeqRef.current) return;
     setLoading(false);
     if (!result.ok) return setError(result.error);
     abortRef.current?.abort();
     syncSeqRef.current += 1;
     setRecalculating(false);
-    const nextPatch = { ...cur, activePresetId: "custom", shocks: result.data.shocks, auditLog: result.data.auditLog, source: result.data.source, fallbackReason: result.data.fallbackReason, simulation: result.data.simulation, explanationBullets: result.data.explanationBullets, explanationSource: result.data.explanationSource, selectedSkuId: result.data.simulation.recommendations[0]?.skuId ?? cur.selectedSkuId };
+    const latest = stRef.current;
+    const nextPatch = { ...latest, activePresetId: "custom", shocks: result.data.shocks, auditLog: result.data.auditLog, source: result.data.source, fallbackReason: result.data.fallbackReason, simulation: result.data.simulation, explanationBullets: result.data.explanationBullets, explanationSource: result.data.explanationSource, selectedSkuId: result.data.simulation.recommendations[0]?.skuId ?? latest.selectedSkuId };
     syncedKeyRef.current = buildSimKey(nextPatch);
     setSt(nextPatch);
   }, []);
 
   const resetAll = useCallback(() => {
+    analyzeSeqRef.current += 1;
     abortRef.current?.abort();
     syncSeqRef.current += 1;
     setRecalculating(false);

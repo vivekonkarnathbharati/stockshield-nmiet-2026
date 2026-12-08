@@ -16,16 +16,16 @@ Message:
 `;
 
 const SUPPLIER_PATTERNS: Array<[RegExp, string]> = [
-  [/chakan\s*foundry|चाकण/i, "SUP-CHAKAN"],
-  [/pcmc|पिंपरी/i, "SUP-PCMC"],
-  [/talegaon|तळेगाव/i, "SUP-TALEGAON"],
-  [/nhava\s*sheva|customs|\bimport(?:ed|ing|s)?\b|पोर्ट|आयात/i, "SUP-IMPORT"],
+  [/chakan\s*(?:foundry|supplier)|\bSUP-CHAKAN\b|चाकण/i, "SUP-CHAKAN"],
+  [/pcmc|\bSUP-PCMC\b|पिंपरी/i, "SUP-PCMC"],
+  [/talegaon|\bSUP-TALEGAON\b|तळेगाव/i, "SUP-TALEGAON"],
+  [/nhava\s*sheva|customs|\bimport(?:ed|ing|s)?\b|\bSUP-IMPORT\b|पोर्ट|आयात/i, "SUP-IMPORT"],
 ];
 
 const CUSTOMER_PATTERNS: Array<[RegExp, string]> = [
-  [/pune\s*motors|पुणे\s*मोटर्स/i, "CUST-PUNE-MOTORS"],
-  [/bajaj|बजाज/i, "CUST-BAJAJ-TIER1"],
-  [/chakan\s*ev/i, "CUST-CHAKAN-EV"],
+  [/pune\s*motors|\bCUST-PUNE-MOTORS\b|पुणे\s*मोटर्स/i, "CUST-PUNE-MOTORS"],
+  [/bajaj|\bCUST-BAJAJ-TIER1\b|बजाज/i, "CUST-BAJAJ-TIER1"],
+  [/chakan\s*ev|\bCUST-CHAKAN-EV\b/i, "CUST-CHAKAN-EV"],
 ];
 
 const CATEGORY_PATTERNS: Array<[RegExp, SkuCategory]> = [
@@ -59,7 +59,7 @@ function extractDemandMultiplier(clause: string): number {
   const pct = Number(pctMatch[1]);
   const isDecrease = /(?:cut|drop|less|down|reduce[sd]?|decrease[sd]?|lower|कमी|घट)/i.test(clause);
   const raw = isDecrease ? 1 - pct / 100 : 1 + pct / 100;
-  return Number(Math.min(3, Math.max(0.5, raw)).toFixed(2));
+  return Number(raw.toFixed(2));
 }
 
 function splitSmartSegment(segment: string): string[] {
@@ -84,6 +84,8 @@ function splitSmartSegment(segment: string): string[] {
 
 function matchSkuOrCategory(clause: string, delayDays: number, demandMult: number, quote: string): SupplyShock[] {
   if (delayDays === 0 && demandMult === 1) return [];
+  const unknownSup = clause.match(/\b(SUP-[A-Z0-9-]+)\b/i);
+  if (unknownSup) return [{ targetType: "supplier", targetId: unknownSup[1].toUpperCase(), delayDays, demandMultiplier: demandMult, evidenceQuote: quote }];
   const skuMatch = clause.match(/\b(SKU-\d{3})\b/i);
   if (skuMatch) return [{ targetType: "sku", targetId: skuMatch[1].toUpperCase(), delayDays, demandMultiplier: demandMult, evidenceQuote: quote }];
   for (const [regex, category] of CATEGORY_PATTERNS) {

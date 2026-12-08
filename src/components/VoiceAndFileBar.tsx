@@ -77,7 +77,7 @@ export function VoiceAndFileBar(props: VoiceAndFileBarProps) {
           {listening ? "Listening..." : "Speak"}
         </button>
 
-        <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 font-semibold text-slate-700 hover:border-[#4f46e5]">
+        <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 font-semibold text-slate-700 focus-within:ring-2 focus-within:ring-[#4f46e5] hover:border-[#4f46e5]">
           <Paperclip className="h-3.5 w-3.5" aria-hidden="true" />
           Attach .txt/.eml
           <input

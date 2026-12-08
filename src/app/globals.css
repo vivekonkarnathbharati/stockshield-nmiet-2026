@@ -51,7 +51,7 @@ html.theme-dark body,
   color: #f1f5f9;
 }
 
-.theme-dark .text-\[\#4f46e5\] {
+.theme-dark .text-\[\#4f46e5\]:not(:hover) {
   color: #38bdf8;
 }
 

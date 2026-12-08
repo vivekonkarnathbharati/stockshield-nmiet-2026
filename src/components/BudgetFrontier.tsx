@@ -28,7 +28,7 @@ function toY(norm: number): number {
   return H - PAD_B - Math.min(1, Math.max(0, norm)) * PLOT_H;
 }
 
-function FrontierSvg({ frontier }: { frontier: BudgetFrontierResult }) {
+function FrontierSvg({ frontier, budgetInr }: { frontier: BudgetFrontierResult; budgetInr: number }) {
   const { steps, kneeIndex } = frontier;
   const points = [{ x: 0, y: 0 }, ...steps.map((s) => ({ x: s.normCost, y: s.normAvoided }))];
   const polylinePts = points.map((p) => `${toX(p.x).toFixed(1)},${toY(p.y).toFixed(1)}`).join(" ");
@@ -36,6 +36,7 @@ function FrontierSvg({ frontier }: { frontier: BudgetFrontierResult }) {
   const knee = steps[kneeIndex];
   const kneeX = knee ? toX(knee.normCost) : toX(0);
   const kneeY = knee ? toY(knee.normAvoided) : toY(0);
+  const activeX = toX(frontier.totalCostInr > 0 ? budgetInr / frontier.totalCostInr : 1);
 
   return (
     <svg
@@ -70,6 +71,7 @@ function FrontierSvg({ frontier }: { frontier: BudgetFrontierResult }) {
           </text>
         </>
       )}
+      <line x1={activeX} y1={PAD_T} x2={activeX} y2={toY(0)} stroke="var(--chart-eta)" strokeDasharray="2 2" strokeWidth="1.5" />
       <text x={PAD_L} y={H - 6} fontSize="10" fill="var(--chart-axis)">₹0 Spend</text>
       <text x={W - 95} y={H - 6} fontSize="10" fill="var(--chart-axis)">100% (₹{Math.round(frontier.totalCostInr / 1000)}k)</text>
     </svg>
@@ -128,7 +130,7 @@ export function BudgetFrontier({ simulation, skus, budgetInr, onSelectBudget }: 
         </p>
       ) : (
         <>
-          <FrontierSvg frontier={frontier} />
+          <FrontierSvg frontier={frontier} budgetInr={budgetInr} />
           <FrontierSummary frontier={frontier} budgetInr={budgetInr} />
         </>
       )}

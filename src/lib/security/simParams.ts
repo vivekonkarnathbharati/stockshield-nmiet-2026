@@ -30,9 +30,9 @@ export function extractSimParams(data: Record<string, unknown>): ExtractedSimPar
   const serviceLevel: ServiceLevel =
     typeof slRaw === "number" && VALID_SERVICE_LEVELS.has(slRaw) ? (slRaw as ServiceLevel) : 95;
   const allowExpedited = Boolean(data.allowExpedited);
-  const iterations = typeof data.iterations === "number" ? data.iterations : undefined;
-  const expeditedEtaDays = typeof data.expeditedEtaDays === "number" ? data.expeditedEtaDays : undefined;
-  const expeditedPremiumPct = typeof data.expeditedPremiumPct === "number" ? data.expeditedPremiumPct : undefined;
+  const iterations = typeof data.iterations === "number" && Number.isFinite(data.iterations) ? data.iterations : undefined;
+  const expeditedEtaDays = typeof data.expeditedEtaDays === "number" && Number.isFinite(data.expeditedEtaDays) ? data.expeditedEtaDays : undefined;
+  const expeditedPremiumPct = typeof data.expeditedPremiumPct === "number" && Number.isFinite(data.expeditedPremiumPct) ? data.expeditedPremiumPct : undefined;
   const activeSkus = sanitizeCustomSkus(data.customSkus) ?? SKUS;
   return { budgetInr, serviceLevel, allowExpedited, expeditedEtaDays, expeditedPremiumPct, iterations, activeSkus };
 }

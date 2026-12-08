@@ -39,6 +39,8 @@ interface CandidateMetrics {
   afterDay: number | null;
   probBefore: number;
   probAfter: number;
+  shortageDaysBefore: number;
+  shortageDaysAfter: number;
 }
 
 function compareBottleneck(a: CandidateMetrics, b: CandidateMetrics): number {
@@ -51,56 +53,55 @@ function compareBottleneck(a: CandidateMetrics, b: CandidateMetrics): number {
   return b.sku.lineStopCostPerDayInr - a.sku.lineStopCostPerDayInr;
 }
 
+function comparePostPo(a: CandidateMetrics, b: CandidateMetrics): number {
+  if (a.afterDay !== null && b.afterDay === null) return -1;
+  if (a.afterDay === null && b.afterDay !== null) return 1;
+  if (a.afterDay !== null && b.afterDay !== null && a.afterDay !== b.afterDay) {
+    return a.afterDay - b.afterDay;
+  }
+  if (b.probAfter !== a.probAfter) return b.probAfter - a.probAfter;
+  return b.sku.lineStopCostPerDayInr - a.sku.lineStopCostPerDayInr;
+}
+
 function formatOutcome(
   customerName: string,
   linkedCount: number,
-  top: CandidateMetrics
+  top: CandidateMetrics,
+  postTop: CandidateMetrics
 ): Omit<CustomerTimelineRowData, "customerId" | "customerName"> {
   const riskBefore = Math.round(top.probBefore * 100);
-  const riskAfter = Math.round(top.probAfter * 100);
   const skuLabel = `${top.sku.name} (₹${top.sku.unitCostInr.toLocaleString("en-IN")})`;
 
-  if (top.beforeDay === null) {
+  if (top.beforeDay === null && postTop.afterDay === null) {
     if (top.probBefore <= 0.05) {
-      return {
-        status: "STABLE",
-        callout: `${customerName} · No shortage projected (${linkedCount} linked SKUs)`,
-        greenDays: HORIZON_DAYS, mitigatedDays: 0, amberDays: 0, shortageDays: 0,
-        beforeDay: null, afterDay: null,
-      };
+      return { status: "STABLE", callout: `${customerName} · No shortage projected (${linkedCount} linked SKUs)`, greenDays: HORIZON_DAYS, mitigatedDays: 0, amberDays: 0, shortageDays: 0, beforeDay: null, afterDay: null };
     }
-    const mitigated = top.probAfter <= 0.05;
+    const mitigated = postTop.probAfter <= 0.05;
     return {
       status: mitigated ? "MITIGATED" : "AT RISK",
-      callout: `${customerName} · Tail risk on ${skuLabel} · ${riskBefore}% → ${riskAfter}% risk (median > 0)`,
-      greenDays: mitigated ? HORIZON_DAYS : 24, mitigatedDays: 0, amberDays: mitigated ? 0 : 6, shortageDays: 0,
-      beforeDay: null, afterDay: null,
+      callout: `${customerName} · Tail risk on ${skuLabel} · ${riskBefore}% → ${Math.round(postTop.probAfter * 100)}% risk (median > 0)`,
+      greenDays: mitigated ? HORIZON_DAYS : 24, mitigatedDays: 0, amberDays: mitigated ? 0 : 6, shortageDays: 0, beforeDay: null, afterDay: null,
     };
   }
 
-  if (top.afterDay === null) {
+  const startBreak = top.beforeDay ?? HORIZON_DAYS + 1;
+  if (postTop.afterDay === null) {
     return {
       status: "MITIGATED",
-      callout: `${customerName} · Bottleneck Day ${top.beforeDay}: ${skuLabel} · ${riskBefore}% risk → Mitigated past Day 30`,
-      greenDays: top.beforeDay - 1, mitigatedDays: HORIZON_DAYS - (top.beforeDay - 1), amberDays: 0, shortageDays: 0,
-      beforeDay: top.beforeDay, afterDay: null,
+      callout: `${customerName} · Bottleneck Day ${startBreak}: ${skuLabel} · ${riskBefore}% risk → Mitigated past Day 30`,
+      greenDays: startBreak - 1, mitigatedDays: HORIZON_DAYS - (startBreak - 1), amberDays: 0, shortageDays: 0, beforeDay: top.beforeDay, afterDay: null,
     };
   }
 
-  if (top.afterDay > top.beforeDay) {
-    return {
-      status: "MITIGATED",
-      callout: `${customerName} · Bottleneck Day ${top.beforeDay}: ${skuLabel} · ${riskBefore}% risk → Mitigated to Day ${top.afterDay}`,
-      greenDays: top.beforeDay - 1, mitigatedDays: top.afterDay - top.beforeDay, amberDays: 0, shortageDays: HORIZON_DAYS - (top.afterDay - 1),
-      beforeDay: top.beforeDay, afterDay: top.afterDay,
-    };
-  }
-
+  const residualSku = postTop.sku.id === top.sku.id ? "" : ` (next: ${postTop.sku.name} Day ${postTop.afterDay})`;
+  const recovered = postTop.afterDay > startBreak || postTop.shortageDaysAfter < top.shortageDaysBefore;
+  const greenDays = Math.min(startBreak - 1, postTop.afterDay - 1);
+  const shortageDays = Math.max(1, postTop.shortageDaysAfter);
+  const mitigatedDays = Math.max(0, HORIZON_DAYS - greenDays - shortageDays);
   return {
-    status: "AT RISK",
-    callout: `${customerName} · Bottleneck Day ${top.beforeDay}: ${skuLabel} · ${riskBefore}% risk · Unmitigated (${riskAfter}% residual)`,
-    greenDays: top.afterDay - 1, mitigatedDays: 0, amberDays: 0, shortageDays: HORIZON_DAYS - (top.afterDay - 1),
-    beforeDay: top.beforeDay, afterDay: top.afterDay,
+    status: recovered ? "MITIGATED" : "AT RISK",
+    callout: `${customerName} · Bottleneck Day ${startBreak}: ${skuLabel} · ${riskBefore}% risk → ${recovered ? `Reduced to ${shortageDays}d shortage` : `Unmitigated (${Math.round(postTop.probAfter * 100)}% residual)`}${residualSku}`,
+    greenDays, mitigatedDays, amberDays: 0, shortageDays, beforeDay: top.beforeDay, afterDay: postTop.afterDay,
   };
 }
 
@@ -128,10 +129,13 @@ function buildCustomerRow(
       afterDay: findFirstZeroDay(sim?.bandsAfter),
       probBefore: sim?.stockoutProbBefore ?? 0,
       probAfter: sim?.stockoutProbAfter ?? 0,
+      shortageDaysBefore: sim?.bandsBefore.filter((b) => b.p50 <= 0).length ?? 0,
+      shortageDaysAfter: sim?.bandsAfter.filter((b) => b.p50 <= 0).length ?? 0,
     };
   });
-  candidates.sort(compareBottleneck);
-  return { customerId, customerName, ...formatOutcome(customerName, linked.length, candidates[0]) };
+  const preSorted = [...candidates].sort(compareBottleneck);
+  const postSorted = [...candidates].sort(comparePostPo);
+  return { customerId, customerName, ...formatOutcome(customerName, linked.length, preSorted[0], postSorted[0]) };
 }
 
 function statusBadgeClass(status: TimelineStatus): string {
