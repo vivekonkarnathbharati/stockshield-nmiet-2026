@@ -2,6 +2,7 @@
 
 import { Package, Sparkles, TrendingUp, Truck, X } from "lucide-react";
 import { VoiceAndFileBar } from "@/components/VoiceAndFileBar";
+import { MAX_MESSAGE_CHARS } from "@/lib/constants";
 import type { SupplyShock, VoiceLang } from "@/lib/types";
 
 interface DisruptionPanelProps {
@@ -74,7 +75,7 @@ export function DisruptionPanel(props: DisruptionPanelProps) {
           </div>
           <textarea
             id="disruption-message"
-            maxLength={6000}
+            maxLength={MAX_MESSAGE_CHARS}
             value={props.message}
             onChange={(e) => props.onMessageChange(e.target.value)}
             onKeyDown={(e) => { if ((e.ctrlKey || e.metaKey) && e.key === "Enter" && !props.loading) props.onAnalyze(); }}
@@ -84,8 +85,8 @@ export function DisruptionPanel(props: DisruptionPanelProps) {
           <VoiceAndFileBar
             voiceLang={props.voiceLang}
             onVoiceLangChange={props.onVoiceLangChange}
-            onTranscriptAppend={(t) => props.onMessageChange(props.message ? `${props.message.trim()} ${t}`.slice(0, 6000) : t.slice(0, 6000))}
-            onAttachFileText={(txt) => props.onMessageChange(txt.slice(0, 6_000))}
+            onTranscriptAppend={(t) => props.onMessageChange(props.message ? `${props.message.trim()} ${t}`.slice(0, MAX_MESSAGE_CHARS) : t.slice(0, MAX_MESSAGE_CHARS))}
+            onAttachFileText={(txt) => props.onMessageChange(txt.slice(0, MAX_MESSAGE_CHARS))}
             onClearMessage={() => props.onMessageChange("")}
             onLoadExample={props.onLoadExample}
             charCount={props.message.length}

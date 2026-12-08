@@ -1,5 +1,13 @@
 import { SKUS } from "@/data/skus";
 import {
+  MAX_DELAY_DAYS,
+  MAX_DEMAND_MULT,
+  MAX_SHOCKS,
+  MIN_DELAY_DAYS,
+  MIN_DEMAND_MULT,
+} from "@/lib/constants";
+import { roundTo } from "@/lib/format";
+import {
   buildBoundsAudit,
   clampNumber,
   hasPromptInjection,
@@ -16,7 +24,6 @@ import type {
 export { hasPromptInjection, normalizeForQuote };
 
 const VALID_SKU_IDS = new Set(SKUS.map((s) => s.id));
-const MAX_SHOCKS = 5;
 
 function validateSingleShock(
   raw: Record<string, unknown>,
@@ -55,10 +62,10 @@ function validateSingleShock(
     }
   }
 
-  const delay = clampNumber(raw.delayDays, 0, 90, 0);
-  const mult = clampNumber(raw.demandMultiplier, 0.5, 3.0, 1);
+  const delay = clampNumber(raw.delayDays, MIN_DELAY_DAYS, MAX_DELAY_DAYS, 0);
+  const mult = clampNumber(raw.demandMultiplier, MIN_DEMAND_MULT, MAX_DEMAND_MULT, 1);
   const delayDays = Math.round(delay.val);
-  const demandMultiplier = Number(mult.val.toFixed(2));
+  const demandMultiplier = roundTo(mult.val, 2);
   if (delayDays === 0 && demandMultiplier === 1) {
     return {
       shock: null,

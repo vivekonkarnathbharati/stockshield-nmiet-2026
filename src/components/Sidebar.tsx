@@ -3,6 +3,7 @@
 import { memo } from "react";
 import { Download, Link2, RotateCcw, Settings } from "lucide-react";
 import { PRESET_SCENARIOS } from "@/data/presets";
+import { SERVICE_LEVELS } from "@/lib/constants";
 import type { ServiceLevel } from "@/lib/types";
 
 interface SidebarProps {
@@ -24,7 +25,6 @@ interface SidebarProps {
   onResetAll: () => void;
 }
 
-const SERVICE_LEVELS: readonly ServiceLevel[] = [90, 95, 99];
 const QUICK_BUDGETS: ReadonlyArray<{ label: string; val: number }> = [
   { label: "₹90k", val: 90000 },
   { label: "₹2L", val: 200000 },

@@ -1,3 +1,10 @@
+import {
+  MAX_DELAY_DAYS,
+  MAX_DEMAND_MULT,
+  MIN_DELAY_DAYS,
+  MIN_DEMAND_MULT,
+} from "@/lib/constants";
+import { roundTo } from "@/lib/format";
 import type { InventoryMetrics, ServiceLevel, SkuItem, SupplyShock } from "@/lib/types";
 
 export const Z_SCORES: Record<ServiceLevel, number> = {
@@ -60,8 +67,8 @@ export function applyShocksToSku(
     demandMult *= shock.demandMultiplier;
   }
 
-  const clampedDelay = Math.min(90, Math.max(0, addedDelay));
-  const clampedMult = Math.min(3, Math.max(0.5, demandMult));
+  const clampedDelay = Math.min(MAX_DELAY_DAYS, Math.max(MIN_DELAY_DAYS, addedDelay));
+  const clampedMult = Math.min(MAX_DEMAND_MULT, Math.max(MIN_DEMAND_MULT, demandMult));
 
   return {
     effectiveLeadTimeDays: sku.baseLeadTimeDays + clampedDelay,
@@ -97,7 +104,7 @@ export function computeInventoryMetrics(
   );
   const daysOfCover =
     effectiveDailyDemand > 0
-      ? Number((sku.currentStock / effectiveDailyDemand).toFixed(1))
+      ? roundTo(sku.currentStock / effectiveDailyDemand, 1)
       : 999;
 
   return {
@@ -106,6 +113,6 @@ export function computeInventoryMetrics(
     reorderPoint,
     daysOfCover,
     effectiveLeadTimeDays,
-    effectiveDailyDemand: Number(effectiveDailyDemand.toFixed(1)),
+    effectiveDailyDemand: roundTo(effectiveDailyDemand, 1),
   };
 }

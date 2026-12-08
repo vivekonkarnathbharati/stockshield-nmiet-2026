@@ -1,4 +1,5 @@
 import { CUSTOMER_NAMES } from "@/data/skus";
+import { CUSTOMER_IDS, HORIZON_DAYS } from "@/lib/constants";
 import type { CustomerId, DailyBand, SimulationSummary, SkuItem } from "@/lib/types";
 
 export type TimelineStatus = "AT RISK" | "MITIGATED" | "STABLE";
@@ -16,8 +17,7 @@ export interface CustomerTimelineRowData {
   afterDay: number | null;
 }
 
-export const HORIZON_DAYS = 30;
-export const CUSTOMER_IDS = Object.keys(CUSTOMER_NAMES) as CustomerId[];
+export { CUSTOMER_IDS, HORIZON_DAYS };
 
 function findFirstZeroDay(bands: DailyBand[] | undefined): number | null {
   if (!bands || bands.length === 0) return null;
@@ -115,14 +115,15 @@ export function buildCustomerRow(
 
   const candidates: CandidateMetrics[] = linked.map((sku) => {
     const sim = simulation.skuResults[sku.id];
+    const bandsAfter = sim?.bandsAfter ?? sim?.bandsBefore;
     return {
       sku,
       beforeDay: findFirstZeroDay(sim?.bandsBefore),
-      afterDay: findFirstZeroDay(sim?.bandsAfter),
+      afterDay: findFirstZeroDay(bandsAfter),
       probBefore: sim?.stockoutProbBefore ?? 0,
       probAfter: sim?.stockoutProbAfter ?? 0,
       shortageDaysBefore: sim?.bandsBefore.filter((b) => b.p50 <= 0).length ?? 0,
-      shortageDaysAfter: sim?.bandsAfter.filter((b) => b.p50 <= 0).length ?? 0,
+      shortageDaysAfter: bandsAfter?.filter((b) => b.p50 <= 0).length ?? 0,
     };
   });
   const preSorted = [...candidates].sort(compareBottleneck);

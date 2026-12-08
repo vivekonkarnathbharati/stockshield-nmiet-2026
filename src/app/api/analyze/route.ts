@@ -3,12 +3,12 @@ import { generateTradeoffBrief } from "@/lib/ai/explainer";
 import { parseDisruptionMessage, parseWithDeterministicFallback } from "@/lib/ai/parser";
 import { buildTemplateBullets } from "@/lib/ai/template";
 import { runSimulationAndOptimize } from "@/lib/engine/knapsack";
+import { MAX_MESSAGE_CHARS } from "@/lib/constants";
 import { buildOptimizeInput, extractSimParams, guardJsonPost, jsonError, NO_STORE } from "@/lib/security/simParams";
 import { hasPromptInjection, validateProposedShocks } from "@/lib/security/validator";
 import type { AnalyzeResponse } from "@/lib/types";
 
 export const maxDuration = 30;
-const MAX_MESSAGE_CHARS = 6_000;
 
 export async function POST(req: Request) {
   const guarded = await guardJsonPost(req);

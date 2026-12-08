@@ -96,7 +96,7 @@ export interface SkuSimulation {
   expectedLossBeforeInr: number;
   expectedLossAfterInr: number;
   bandsBefore: DailyBand[];
-  bandsAfter: DailyBand[];
+  bandsAfter?: DailyBand[];
 }
 
 export interface PoRecommendation {

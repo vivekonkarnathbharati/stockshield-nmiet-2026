@@ -10,6 +10,7 @@ const eslintConfig = defineConfig([
     ignores: ["src/__tests__/**"],
     rules: {
       complexity: ["error", 15],
+      "max-params": ["error", 5],
       "max-lines": ["error", { max: 250, skipBlankLines: true, skipComments: true }],
       "max-lines-per-function": [
         "error",

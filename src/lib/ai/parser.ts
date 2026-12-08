@@ -1,4 +1,6 @@
 import { callGeminiWithTimeout } from "@/lib/ai/client";
+import { MAX_SHOCKS } from "@/lib/constants";
+import { roundTo } from "@/lib/format";
 import type { SkuCategory, SupplyShock } from "@/lib/types";
 
 const EXTRACTION_PROMPT = `You are a supply-chain disruption extractor for an Indian auto-component plant.
@@ -59,7 +61,7 @@ function extractDemandMultiplier(clause: string): number {
   const pct = Number(pctMatch[1]);
   const isDecrease = /(?:cut|drop|less|down|reduce[sd]?|decrease[sd]?|lower|कमी|घट)/i.test(clause);
   const raw = isDecrease ? 1 - pct / 100 : 1 + pct / 100;
-  return Number(raw.toFixed(2));
+  return roundTo(raw, 2);
 }
 
 function splitSmartSegment(segment: string): string[] {
@@ -121,7 +123,7 @@ export function parseWithDeterministicFallback(message: string): SupplyShock[] {
   for (const clause of clauses) {
     shocks.push(...parseClause(clause));
   }
-  return shocks.slice(0, 5);
+  return shocks.slice(0, MAX_SHOCKS);
 }
 
 /** Parses unstructured disruption message into proposed shocks with fallback. */

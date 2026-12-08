@@ -13,7 +13,7 @@ const INITIAL_SIM = runSimulationAndOptimize({
 });
 
 describe("StockShieldWorkspace UI & Accessibility", () => {
-  it("renders landmarks, aria-live summary, labeled controls, evidence quotes, and keyboard PO buttons", () => {
+  it("renders landmarks, aria-live summary, labeled controls, evidence quotes, and keyboard PO buttons", async () => {
     render(<StockShieldWorkspace initialSimulation={INITIAL_SIM} />);
 
     expect(screen.getByRole("main")).toBeInTheDocument();
@@ -28,7 +28,7 @@ describe("StockShieldWorkspace UI & Accessibility", () => {
     expect(screen.getByLabelText(/Three-Stage Scenario Comparison/i)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: /Open simulation settings/i }));
-    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
     fireEvent.keyDown(window, { key: "Escape" });
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 
@@ -59,14 +59,14 @@ describe("StockShieldWorkspace UI & Accessibility", () => {
     expect(screen.getByRole("alert")).toHaveTextContent(/cannot|paste/i);
   });
 
-  it("navigates between Workspace Tabs (Matrix and 32-SKU Catalog) and inspects an SKU", () => {
+  it("navigates between Workspace Tabs (Matrix and 32-SKU Catalog) and inspects an SKU", async () => {
     render(<StockShieldWorkspace initialSimulation={INITIAL_SIM} />);
 
     fireEvent.click(screen.getByRole("tab", { name: /Portfolio & ABC-XYZ Matrix/i }));
-    expect(screen.getByLabelText(/ABC-XYZ Classification Matrix/i)).toBeInTheDocument();
+    expect(await screen.findByLabelText(/ABC-XYZ Classification Matrix/i)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("tab", { name: /32-SKU Catalog/i }));
-    expect(screen.getByLabelText(/Full 32-SKU Catalog/i)).toBeInTheDocument();
+    expect(await screen.findByLabelText(/Full 32-SKU Catalog/i)).toBeInTheDocument();
 
     const inspectButtons = screen.getAllByRole("button", { name: /Inspect Chart/i });
     expect(inspectButtons.length).toBe(32);

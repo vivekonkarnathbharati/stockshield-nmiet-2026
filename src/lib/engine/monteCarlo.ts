@@ -1,8 +1,12 @@
+import {
+  DEFAULT_SIM_ITERATIONS,
+  HORIZON_DAYS,
+  MAX_SIM_ITERATIONS,
+} from "@/lib/constants";
+import { roundTo } from "@/lib/format";
 import type { DailyBand, SkuItem } from "@/lib/types";
 
-export const DEFAULT_SIM_ITERATIONS = 500;
-export const MAX_SIM_ITERATIONS = 1000;
-export const HORIZON_DAYS = 30;
+export { DEFAULT_SIM_ITERATIONS, HORIZON_DAYS, MAX_SIM_ITERATIONS };
 
 /** Deterministic seeded PRNG (Mulberry32). */
 export function createMulberry32(seed: number): () => number {
@@ -118,8 +122,8 @@ export function runMonteCarloWithMatrix(input: MonteCarloInput): MonteCarloOutpu
       })
     : [];
 
-  const stockoutProb = Number((stockoutRuns / iterations).toFixed(4));
-  const expectedStockoutDays = Number((totalStockoutDays / iterations).toFixed(1));
+  const stockoutProb = roundTo(stockoutRuns / iterations, 4);
+  const expectedStockoutDays = roundTo(totalStockoutDays / iterations, 1);
   const expectedLossInr = Math.round((totalStockoutDays / iterations) * sku.lineStopCostPerDayInr);
 
   return { stockoutProb, expectedStockoutDays, expectedLossInr, bands };

@@ -66,4 +66,35 @@ describe("knapsack optimizer", () => {
     expect(lowBudget.baselineNormal).toEqual(highBudget.baselineNormal);
     expect(lowBudget.abcXyzMap["SKU-001"]).toEqual(highBudget.abcXyzMap["SKU-001"]);
   });
+
+  it("omits bandsAfter on unfunded SKUs and populates it on funded SKUs", () => {
+    const result = runSimulationAndOptimize({
+      skus: SKUS,
+      shocks: PRESET_SCENARIOS[1].shocks,
+      serviceLevel: 95,
+      budgetInr: 120000,
+      iterations: 150,
+    });
+    const fundedIds = new Set(result.recommendations.map((r) => r.skuId));
+    const unfunded = Object.values(result.skuResults).find((r) => !fundedIds.has(r.skuId));
+    const funded = result.recommendations[0] ? result.skuResults[result.recommendations[0].skuId] : undefined;
+
+    expect(unfunded?.bandsAfter).toBeUndefined();
+    expect(funded?.bandsAfter?.length).toBe(30);
+  });
+
+  it("busts evaluateBaseline cache when custom catalog unitCostInr or lineStopCostPerDayInr changes", () => {
+    const shocks = PRESET_SCENARIOS[1].shocks;
+    const baseCustom = SKUS.slice(0, 3).map((s) => ({ ...s }));
+    const costModifiedCustom = baseCustom.map((s) => ({
+      ...s,
+      unitCostInr: s.unitCostInr * 4,
+      lineStopCostPerDayInr: s.lineStopCostPerDayInr * 3,
+    }));
+
+    const resA = runSimulationAndOptimize({ skus: baseCustom, shocks, serviceLevel: 95, budgetInr: 200000, iterations: 100 });
+    const resB = runSimulationAndOptimize({ skus: costModifiedCustom, shocks, serviceLevel: 95, budgetInr: 200000, iterations: 100 });
+
+    expect(resB.expectedLossBeforeInr).toBeGreaterThan(resA.expectedLossBeforeInr);
+  });
 });

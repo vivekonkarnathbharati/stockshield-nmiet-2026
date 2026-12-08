@@ -1,12 +1,14 @@
 "use client";
 
 import { memo, useState } from "react";
+import dynamic from "next/dynamic";
 import { Check, Copy, MessageSquareText } from "lucide-react";
-import { PoMessageModal } from "@/components/PoMessageModal";
 import { ResidualRiskBox } from "@/components/ResidualRiskBar";
 import { useCopyToClipboard } from "@/hooks/useCopyToClipboard";
 import { buildCfoBrief } from "@/lib/export/cfoBrief";
 import type { AbcXyzClass, PoRecommendation, SimulationSummary, SkuItem, SkuSimulation } from "@/lib/types";
+
+const PoMessageModal = dynamic(() => import("@/components/PoMessageModal").then((m) => m.PoMessageModal));
 
 interface PoTableProps {
   skus: readonly SkuItem[];
@@ -153,7 +155,9 @@ export const PoTable = memo(function PoTable({ skus, recommendations, skuResults
         </div>
       )}
       <ResidualRiskBox skus={skus} recommendations={recommendations} skuResults={skuResults} allowExpedited={allowExpedited} onEnableExpedited={onEnableExpedited} />
-      <PoMessageModal open={draftRec !== null} rec={draftRec} onClose={() => setDraftRec(null)} />
+      {draftRec && (
+        <PoMessageModal key={draftRec.skuId} open rec={draftRec} onClose={() => setDraftRec(null)} />
+      )}
     </section>
   );
 });

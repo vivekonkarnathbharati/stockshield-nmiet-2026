@@ -1,4 +1,5 @@
 import { SKUS } from "@/data/skus";
+import { roundTo } from "@/lib/format";
 import type { AbcXyzClass, SkuItem } from "@/lib/types";
 
 function getXyzClass(cv: number): "X" | "Y" | "Z" {
@@ -42,7 +43,7 @@ export function classifyAbcXyz(
       xyz,
       combined: `${abc}${xyz}`,
       annualValueInr: Math.round(item.annualValueInr),
-      cv: Number(item.cv.toFixed(3)),
+      cv: roundTo(item.cv, 3),
     };
   }
 

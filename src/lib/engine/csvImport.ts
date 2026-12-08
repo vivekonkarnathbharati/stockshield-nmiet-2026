@@ -1,22 +1,11 @@
+import { MAX_BODY_BYTES, SKU_CATEGORIES, SUPPLIER_IDS } from "@/lib/constants";
 import type { CustomerId, SkuCategory, SkuItem, SupplierId } from "@/lib/types";
 
-const VALID_CATEGORIES = new Set<SkuCategory>([
-  "Fasteners",
-  "Bearings",
-  "Gaskets",
-  "Sensors",
-  "Housings",
-]);
-
-const VALID_SUPPLIERS = new Set<SupplierId>([
-  "SUP-CHAKAN",
-  "SUP-PCMC",
-  "SUP-TALEGAON",
-  "SUP-IMPORT",
-]);
+const VALID_CATEGORIES = new Set<string>(SKU_CATEGORIES);
+const VALID_SUPPLIERS = new Set<string>(SUPPLIER_IDS);
 
 export const MAX_CUSTOM_SKUS = 40;
-export const MAX_CSV_BYTES = 20_480;
+export const MAX_CSV_BYTES = MAX_BODY_BYTES;
 
 export const SAMPLE_SKU_CSV = [
   "id,name,category,supplierId,unitCostInr,lineStopCostPerDayInr,dailyDemandMean,dailyDemandStd,baseLeadTimeDays,currentStock",

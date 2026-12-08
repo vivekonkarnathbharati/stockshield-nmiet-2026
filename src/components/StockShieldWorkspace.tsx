@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useState } from "react";
+import dynamic from "next/dynamic";
 import { AuditPanel } from "@/components/AuditPanel";
 import { BudgetFrontier } from "@/components/BudgetFrontier";
 import { ContinuityTimeline } from "@/components/ContinuityTimeline";
@@ -8,10 +9,8 @@ import { DisruptionPanel } from "@/components/DisruptionPanel";
 import { FanChart } from "@/components/FanChart";
 import { HeaderBar } from "@/components/HeaderBar";
 import { ImpactStrip } from "@/components/ImpactStrip";
-import { PortfolioMatrixTab } from "@/components/PortfolioMatrixTab";
 import { PoTable } from "@/components/PoTable";
 import { Sidebar } from "@/components/Sidebar";
-import { SkuCatalogTab } from "@/components/SkuCatalogTab";
 import { ThreeStageStrip } from "@/components/ThreeStageStrip";
 import {
   useResponsiveSidebar,
@@ -23,6 +22,15 @@ import {
 import { PRESET_SCENARIOS } from "@/data/presets";
 import { useStockShield } from "@/hooks/useStockShield";
 import type { SimulationSummary } from "@/lib/types";
+
+const PortfolioMatrixTab = dynamic(
+  () => import("@/components/PortfolioMatrixTab").then((m) => m.PortfolioMatrixTab),
+  { loading: () => <p className="rounded-xl border border-slate-200 bg-white p-6 text-xs text-slate-500">Loading portfolio matrix...</p> }
+);
+const SkuCatalogTab = dynamic(
+  () => import("@/components/SkuCatalogTab").then((m) => m.SkuCatalogTab),
+  { loading: () => <p className="rounded-xl border border-slate-200 bg-white p-6 text-xs text-slate-500">Loading SKU catalog...</p> }
+);
 
 function SimulatorTabView({ s }: { s: ReturnType<typeof useStockShield> }) {
   const skuResult = s.simulation.skuResults[s.selectedSkuId] ?? Object.values(s.simulation.skuResults)[0];
@@ -70,8 +78,7 @@ function SimulatorTabView({ s }: { s: ReturnType<typeof useStockShield> }) {
 export function StockShieldWorkspace({ initialSimulation }: { initialSimulation: SimulationSummary }) {
   const s = useStockShield(initialSimulation);
   const [activeTab, setActiveTab] = useState<WorkspaceTab>("simulator");
-  const [settingsOpen, setSettingsOpen] = useState(false);
-  const [shareOpen, setShareOpen] = useState(false);
+  const [activeModal, setActiveModal] = useState<"none" | "settings" | "share">("none");
   const [sidebarOpen, setSidebarOpen] = useResponsiveSidebar();
   const { theme, onThemeChange } = useThemeMode();
   const activePresetLabel = PRESET_SCENARIOS.find((p) => p.id === s.activePresetId)?.label ?? "Custom Disruption";
@@ -79,15 +86,13 @@ export function StockShieldWorkspace({ initialSimulation }: { initialSimulation:
   const { setSelectedSkuId } = s;
   const handleInspectSku = useCallback((skuId: string) => { setSelectedSkuId(skuId); setActiveTab("simulator"); }, [setSelectedSkuId]);
   const toggleSidebar = useCallback(() => setSidebarOpen((p) => !p), [setSidebarOpen]);
-  const closeSettings = useCallback(() => setSettingsOpen(false), []);
-  const closeShare = useCallback(() => setShareOpen(false), []);
+  const openSettings = useCallback(() => setActiveModal("settings"), []);
+  const openShare = useCallback(() => setActiveModal("share"), []);
+  const closeModal = useCallback(() => setActiveModal("none"), []);
 
   return (
     <div className="flex min-h-screen w-full flex-col bg-slate-50 text-slate-900">
-      <HeaderBar
-        sidebarOpen={sidebarOpen} onToggleSidebar={toggleSidebar}
-        recalculating={s.recalculating} simIterations={s.simIterations} activePresetLabel={activePresetLabel}
-      />
+      <HeaderBar sidebarOpen={sidebarOpen} onToggleSidebar={toggleSidebar} recalculating={s.recalculating} simIterations={s.simIterations} activePresetLabel={activePresetLabel} />
       <div className="flex w-full flex-1 flex-col lg:flex-row">
         <Sidebar
           open={sidebarOpen} activePresetId={s.activePresetId} onSelectPreset={s.selectPreset}
@@ -96,7 +101,7 @@ export function StockShieldWorkspace({ initialSimulation }: { initialSimulation:
           allowExpedited={s.allowExpedited} onToggleExpedited={s.toggleExpedited}
           expeditedEtaDays={s.expeditedEtaDays} expeditedPremiumPct={s.expeditedPremiumPct}
           onExportCsv={s.exportCsv} hasRecommendations={s.simulation.recommendations.length > 0}
-          onOpenSettings={() => setSettingsOpen(true)} onOpenShare={() => setShareOpen(true)} onResetAll={s.resetAll}
+          onOpenSettings={openSettings} onOpenShare={openShare} onResetAll={s.resetAll}
         />
         <main id="main-content" className="flex min-w-0 flex-1 flex-col gap-5 p-4 sm:p-6">
           <div className="sr-only" aria-live="polite">
@@ -118,8 +123,8 @@ export function StockShieldWorkspace({ initialSimulation }: { initialSimulation:
         </main>
       </div>
       <WorkspaceModals
-        s={s} settingsOpen={settingsOpen} onCloseSettings={closeSettings}
-        shareOpen={shareOpen} onCloseShare={closeShare}
+        s={s} settingsOpen={activeModal === "settings"} onCloseSettings={closeModal}
+        shareOpen={activeModal === "share"} onCloseShare={closeModal}
         theme={theme} onThemeChange={onThemeChange} activePresetLabel={activePresetLabel}
       />
       <footer className="border-t border-slate-200 bg-white px-4 py-3 text-center text-xs text-slate-500">

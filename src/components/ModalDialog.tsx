@@ -21,10 +21,9 @@ function useModalEffects(open: boolean, onClose: () => void, closeRef: React.Ref
     onCloseRef.current = onClose;
   });
   useEffect(() => {
-    if (open) closeRef.current?.focus();
-  }, [open, closeRef]);
-  useEffect(() => {
     if (!open) return;
+    const prevFocused = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    closeRef.current?.focus();
     document.body.style.overflow = "hidden";
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onCloseRef.current();
@@ -33,8 +32,9 @@ function useModalEffects(open: boolean, onClose: () => void, closeRef: React.Ref
     return () => {
       document.body.style.overflow = "";
       window.removeEventListener("keydown", onKey);
+      if (prevFocused?.isConnected) prevFocused.focus();
     };
-  }, [open]);
+  }, [open, closeRef]);
 }
 
 /** Accessible modal wrapper with focus management, Escape key close, and scroll lock. */

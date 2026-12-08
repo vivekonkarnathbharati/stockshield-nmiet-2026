@@ -1,4 +1,5 @@
 import { PRESET_SCENARIOS } from "@/data/presets";
+import { downloadTextFile } from "@/lib/format";
 import { validateStructuredShocks } from "@/lib/security/validator";
 import type {
   AnalyzeResponse, AuditEntry, PoRecommendation, PresetScenario,
@@ -57,13 +58,7 @@ export function downloadPoCsv(recommendations: PoRecommendation[]): void {
     [esc(r.skuId), esc(r.skuName), esc(r.supplierId), r.orderQty, r.totalCostInr, r.etaDays, r.isExpedited ? "Yes" : "No",
       `${Math.round(r.stockoutProbBefore * 100)}%`, `${Math.round(r.stockoutProbAfter * 100)}%`, r.expectedLossAvoidedInr].join(",")
   );
-  const blob = new Blob([[header, ...rows].join("\n")], { type: "text/csv;charset=utf-8;" });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = "stockshield-po-plan.csv";
-  link.click();
-  URL.revokeObjectURL(url);
+  downloadTextFile("stockshield-po-plan.csv", [header, ...rows].join("\n"));
 }
 
 export async function fetchSimulation(st: WorkspaceState, signal: AbortSignal) {

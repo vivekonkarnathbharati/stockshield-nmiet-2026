@@ -16,25 +16,41 @@ export type GeminiCallResult =
   | { ok: true; text: string }
   | { ok: false; reason: string };
 
+function classifyGeminiError(err: unknown, aborted: boolean): GeminiCallResult {
+  const msg = err instanceof Error ? err.message : "Unknown Gemini error";
+  if (aborted || msg.toLowerCase().includes("abort") || msg.includes("timed out")) {
+    return { ok: false, reason: "Gemini request timed out — deterministic fallback used" };
+  }
+  if (msg.includes("429")) {
+    return { ok: false, reason: "Gemini 429 rate limit — deterministic fallback used" };
+  }
+  if (msg.includes("503") || msg.includes("UNAVAILABLE")) {
+    return { ok: false, reason: "Gemini 503 temporary high demand — deterministic fallback used" };
+  }
+  return { ok: false, reason: msg };
+}
+
 /**
  * Calls Gemini via a singleton client under a strict bounded timeout.
  */
 export async function callGeminiWithTimeout(
   prompt: string,
-  timeoutMs: number = 8000,
-  jsonMode: boolean = false
+  timeoutMs = 8000,
+  jsonMode = false
 ): Promise<GeminiCallResult> {
   const client = getClient();
-  if (!client) {
-    return { ok: false, reason: "GEMINI_API_KEY not configured" };
-  }
+  if (!client) return { ok: false, reason: "GEMINI_API_KEY not configured" };
 
   const model = process.env.GEMINI_MODEL?.trim() || "gemini-3.5-flash-lite";
+  const controller = new AbortController();
   let timer: ReturnType<typeof setTimeout> | undefined;
 
   try {
     const timeoutPromise = new Promise<never>((_, reject) => {
-      timer = setTimeout(() => reject(new Error("Gemini request timed out")), timeoutMs);
+      timer = setTimeout(() => {
+        controller.abort();
+        reject(new Error("Gemini request timed out"));
+      }, timeoutMs);
     });
 
     const response = await Promise.race([
@@ -42,6 +58,7 @@ export async function callGeminiWithTimeout(
         model,
         contents: prompt,
         config: {
+          abortSignal: controller.signal,
           thinkingConfig: { thinkingLevel: ThinkingLevel.MINIMAL },
           ...(jsonMode ? { responseMimeType: "application/json" } : {}),
         },
@@ -50,19 +67,9 @@ export async function callGeminiWithTimeout(
     ]);
 
     const text = response.text?.trim();
-    if (!text) {
-      return { ok: false, reason: "Gemini returned empty response" };
-    }
-    return { ok: true, text };
+    return text ? { ok: true, text } : { ok: false, reason: "Gemini returned empty response" };
   } catch (err) {
-    const msg = err instanceof Error ? err.message : "Unknown Gemini error";
-    if (msg.includes("429")) {
-      return { ok: false, reason: "Gemini 429 rate limit — deterministic fallback used" };
-    }
-    if (msg.includes("503") || msg.includes("UNAVAILABLE")) {
-      return { ok: false, reason: "Gemini 503 temporary high demand — deterministic fallback used" };
-    }
-    return { ok: false, reason: msg };
+    return classifyGeminiError(err, controller.signal.aborted);
   } finally {
     if (timer) clearTimeout(timer);
   }

@@ -1,4 +1,6 @@
-export const MAX_BODY_BYTES = 20_480;
+import { MAX_BODY_BYTES } from "@/lib/constants";
+
+export { MAX_BODY_BYTES };
 
 export type BodyReadResult =
   | { ok: true; data: Record<string, unknown> }
@@ -13,18 +15,22 @@ async function readStreamWithLimit(req: Request, maxBytes: number): Promise<stri
   const chunks: Uint8Array[] = [];
   let total = 0;
 
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    if (!value) continue;
-    total += value.byteLength;
-    if (total > maxBytes) {
-      await reader.cancel();
-      return null;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (!value) continue;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel();
+        return null;
+      }
+      chunks.push(value);
     }
-    chunks.push(value);
+    return new TextDecoder().decode(Buffer.concat(chunks));
+  } finally {
+    reader.releaseLock();
   }
-  return new TextDecoder().decode(Buffer.concat(chunks));
 }
 
 /**

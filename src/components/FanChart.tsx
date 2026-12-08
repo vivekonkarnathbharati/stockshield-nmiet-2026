@@ -49,6 +49,7 @@ function SkuVitalsStrip({ sku, metrics }: { sku?: SkuItem; metrics: InventoryMet
 
 function FanChartTable({ skuResult }: { skuResult: SkuSimulation }) {
   const checkpoints = [0, 9, 19, 29];
+  const bandsAfter = skuResult.bandsAfter ?? skuResult.bandsBefore;
   return (
     <div className="mt-3 overflow-x-auto">
       <table className="w-full text-left text-xs text-slate-700" aria-label="Fan chart percentile summary">
@@ -62,7 +63,7 @@ function FanChartTable({ skuResult }: { skuResult: SkuSimulation }) {
         <tbody>
           {checkpoints.map((idx) => {
             const b = skuResult.bandsBefore[idx];
-            const a = skuResult.bandsAfter[idx];
+            const a = bandsAfter[idx];
             if (!b || !a) return null;
             return (
               <tr key={b.day} className="border-b border-slate-100 font-mono">
@@ -100,22 +101,23 @@ function FanChartSvg({
 }: {
   selectedSkuId: string; skuResult: SkuSimulation; safetyStock: number; etaDay?: number; activeDay: number; onHoverDay: (d: number) => void;
 }) {
-  const len = skuResult.bandsAfter.length;
+  const bandsAfter = skuResult.bandsAfter ?? skuResult.bandsBefore;
+  const len = bandsAfter.length;
   const { maxVal, bandPoly, beforePoly, afterPoly } = useMemo(() => {
-    const mv = Math.max(...skuResult.bandsBefore.map((b) => b.p90), ...skuResult.bandsAfter.map((b) => b.p90), safetyStock, 10);
+    const mv = Math.max(...skuResult.bandsBefore.map((b) => b.p90), ...bandsAfter.map((b) => b.p90), safetyStock, 10);
     return {
       maxVal: mv,
-      bandPoly: buildBandPolygon(skuResult.bandsAfter, mv),
+      bandPoly: buildBandPolygon(bandsAfter, mv),
       beforePoly: buildPolyline(skuResult.bandsBefore, "p50", mv),
-      afterPoly: buildPolyline(skuResult.bandsAfter, "p50", mv),
+      afterPoly: buildPolyline(bandsAfter, "p50", mv),
     };
-  }, [skuResult.bandsBefore, skuResult.bandsAfter, safetyStock]);
+  }, [skuResult.bandsBefore, bandsAfter, safetyStock]);
   const ssY = valY(safetyStock, maxVal);
   const etaX = etaDay && etaDay <= 30 ? dayX(etaDay - 1, len) : null;
   const dayIdx = Math.min(len - 1, Math.max(0, activeDay - 1));
   const curX = dayX(dayIdx, len);
   const bPoint = skuResult.bandsBefore[dayIdx];
-  const aPoint = skuResult.bandsAfter[dayIdx];
+  const aPoint = bandsAfter[dayIdx];
   const ssLabelY = ssY < 32 ? ssY + 13 : Math.max(14, ssY - 4);
 
   const handleMouseMove = (e: React.MouseEvent<SVGSVGElement>) => {

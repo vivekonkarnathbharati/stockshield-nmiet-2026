@@ -1,9 +1,11 @@
 import { SKUS } from "@/data/skus";
+import { DEFAULT_BASE_SEED, MIN_SIM_ITERATIONS } from "@/lib/constants";
 import { classifyAbcXyz, PRECOMPUTED_ABC_XYZ } from "@/lib/engine/abcXyz";
 import { applyShocksToSku, computeInventoryMetrics } from "@/lib/engine/inventoryMath";
 import {
   buildCandidates,
   computeNormalBaseline,
+  getCatalogSignature,
   type CandidatePo,
   type OptimizeInput,
 } from "@/lib/engine/knapsackHelpers";
@@ -14,6 +16,7 @@ import {
   hashSkuSeed,
   runMonteCarloWithMatrix,
 } from "@/lib/engine/monteCarlo";
+import { roundTo } from "@/lib/format";
 import type {
   InventoryMetrics, PoRecommendation,
   SimulationSummary, SkuSimulation,
@@ -36,12 +39,8 @@ const EVAL_CACHE_MAX = 4;
 const evalBaselineCache = new Map<string, BaselineEval>();
 
 function buildEvalCacheKey(input: OptimizeInput, iterations: number, baseSeed: number): string {
-  const catalogSig =
-    input.skus === SKUS
-      ? "default"
-      : input.skus.map((s) => `${s.id}:${s.currentStock}:${s.onOrderQty}:${s.dailyDemandMean}:${s.baseLeadTimeDays}`).join("|");
   return JSON.stringify([
-    catalogSig, input.shocks, input.serviceLevel, Boolean(input.allowExpedited),
+    getCatalogSignature(input.skus), input.shocks, input.serviceLevel, Boolean(input.allowExpedited),
     input.expeditedEtaDays ?? null, input.expeditedPremiumPct ?? null, iterations, baseSeed,
   ]);
 }
@@ -78,9 +77,13 @@ function evaluateBaseline(input: OptimizeInput, iterations: number, baseSeed: nu
       skuId: sku.id, stockoutProbBefore: beforeSim.stockoutProb, stockoutProbAfter: beforeSim.stockoutProb,
       expectedStockoutDaysBefore: beforeSim.expectedStockoutDays, expectedStockoutDaysAfter: beforeSim.expectedStockoutDays,
       expectedLossBeforeInr: beforeSim.expectedLossInr, expectedLossAfterInr: beforeSim.expectedLossInr,
-      bandsBefore: beforeSim.bands, bandsAfter: beforeSim.bands,
+      bandsBefore: beforeSim.bands,
     };
-    candidates.push(...buildCandidates(sku, metrics, demandMatrix, iterations, inTransitEtaDays, beforeSim.stockoutProb, beforeSim.expectedStockoutDays, beforeSim.expectedLossInr, input));
+    candidates.push(...buildCandidates({
+      sku, metrics, demandMatrix, iterations, inTransitEtaDays,
+      probBefore: beforeSim.stockoutProb, daysBefore: beforeSim.expectedStockoutDays,
+      lossBeforeInr: beforeSim.expectedLossInr, input,
+    }));
   }
   const result: BaselineEval = { metricsMap, skuResults, candidates, totalWeight, weightedProbBefore, weightedDaysBefore, expectedLossBeforeInr, atRiskSkuCount };
   if (evalBaselineCache.size >= EVAL_CACHE_MAX) {
@@ -158,7 +161,7 @@ function selectGreedyPos(candidates: CandidatePo[], baseSkuResults: Record<strin
         orderQty: cand.orderQty, totalCostInr: cand.totalCostInr, etaDays: cand.etaDays, isExpedited: cand.isExpedited,
         stockoutProbBefore: cand.probBefore, stockoutProbAfter: cand.probAfter,
         expectedStockoutDaysBefore: cand.daysBefore, expectedStockoutDaysAfter: cand.daysAfter,
-        expectedLossAvoidedInr: cand.lossAvoidedInr, benefitPerRupee: Number(cand.benefitPerRupee.toFixed(2)),
+        expectedLossAvoidedInr: cand.lossAvoidedInr, benefitPerRupee: roundTo(cand.benefitPerRupee, 2),
       };
     });
   return { capitalUsedInr, recommendations, frontierSteps, skuResults };
@@ -166,8 +169,8 @@ function selectGreedyPos(candidates: CandidatePo[], baseSkuResults: Record<strin
 
 /** Evaluates all SKUs via seeded CRN Monte Carlo and optimizes PO tiers within budget. */
 export function runSimulationAndOptimize(input: OptimizeInput): SimulationSummary {
-  const iterations = Math.min(MAX_SIM_ITERATIONS, Math.max(50, input.iterations ?? DEFAULT_SIM_ITERATIONS));
-  const baseSeed = input.seed ?? 20261208;
+  const iterations = Math.min(MAX_SIM_ITERATIONS, Math.max(MIN_SIM_ITERATIONS, Math.round(input.iterations ?? DEFAULT_SIM_ITERATIONS)));
+  const baseSeed = input.seed ?? DEFAULT_BASE_SEED;
   const budgetInr = Math.max(0, input.budgetInr);
   const baselineNormal = input.shocks.length > 0 ? computeNormalBaseline(input.skus, input.serviceLevel, iterations, baseSeed) : undefined;
   const base = evaluateBaseline(input, iterations, baseSeed);
@@ -186,10 +189,10 @@ export function runSimulationAndOptimize(input: OptimizeInput): SimulationSummar
   const w = base.totalWeight;
   return {
     budgetInr, capitalUsedInr, expeditedEnabled: Boolean(input.allowExpedited), baselineNormal,
-    weightedRiskBeforePct: w > 0 ? Number(((base.weightedProbBefore / w) * 100).toFixed(1)) : 0,
-    weightedRiskAfterPct: w > 0 ? Number(((weightedProbAfter / w) * 100).toFixed(1)) : 0,
-    expectedStockoutDaysBefore: w > 0 ? Number((base.weightedDaysBefore / w).toFixed(1)) : 0,
-    expectedStockoutDaysAfter: w > 0 ? Number((weightedDaysAfter / w).toFixed(1)) : 0,
+    weightedRiskBeforePct: w > 0 ? roundTo((base.weightedProbBefore / w) * 100, 1) : 0,
+    weightedRiskAfterPct: w > 0 ? roundTo((weightedProbAfter / w) * 100, 1) : 0,
+    expectedStockoutDaysBefore: w > 0 ? roundTo(base.weightedDaysBefore / w, 1) : 0,
+    expectedStockoutDaysAfter: w > 0 ? roundTo(weightedDaysAfter / w, 1) : 0,
     expectedLossBeforeInr: base.expectedLossBeforeInr, expectedLossAfterInr,
     expectedLossAvoidedInr: Math.max(0, base.expectedLossBeforeInr - expectedLossAfterInr),
     skusProtectedCount: recommendations.length, probReducedCount, atRiskSkuCount: base.atRiskSkuCount,

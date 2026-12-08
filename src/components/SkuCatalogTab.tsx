@@ -2,6 +2,8 @@
 
 import { memo, useMemo, useState } from "react";
 import { Download, RotateCcw, Upload } from "lucide-react";
+import { SKU_CATEGORIES } from "@/lib/constants";
+import { downloadTextFile } from "@/lib/format";
 import { SAMPLE_SKU_CSV, type CsvImportSummary } from "@/lib/engine/csvImport";
 import type { SimulationSummary, SkuCategory, SkuItem } from "@/lib/types";
 
@@ -17,16 +19,10 @@ interface SkuCatalogTabProps {
 }
 
 type SortKey = "risk" | "cover" | "stopCost";
-const CATEGORIES: readonly ("ALL" | SkuCategory)[] = ["ALL", "Fasteners", "Bearings", "Gaskets", "Sensors", "Housings"];
+const CATEGORIES: readonly ("ALL" | SkuCategory)[] = ["ALL", ...SKU_CATEGORIES];
 
 function downloadSampleCsv() {
-  const blob = new Blob([SAMPLE_SKU_CSV], { type: "text/csv;charset=utf-8;" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = "stockshield-sample-skus.csv";
-  a.click();
-  URL.revokeObjectURL(url);
+  downloadTextFile("stockshield-sample-skus.csv", SAMPLE_SKU_CSV);
 }
 
 function CatalogRow({ sku, simulation, onInspectSku }: { sku: SkuItem; simulation: SimulationSummary; onInspectSku: (skuId: string) => void }) {

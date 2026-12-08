@@ -1,9 +1,11 @@
 "use client";
 
 import { memo, useState } from "react";
+import dynamic from "next/dynamic";
 import { CheckCircle2, FileText, Info, ShieldCheck } from "lucide-react";
-import { AuditDetailModal } from "@/components/AuditDetailModal";
 import type { AuditEntry, PoRecommendation } from "@/lib/types";
+
+const AuditDetailModal = dynamic(() => import("@/components/AuditDetailModal").then((m) => m.AuditDetailModal));
 
 interface AuditPanelProps {
   auditLog: AuditEntry[];
@@ -116,12 +118,14 @@ export const AuditPanel = memo(function AuditPanel({
       <p className="rounded bg-slate-100 px-2.5 py-1.5 text-[11px] text-slate-600">
         {simulationIterations} seeded CRN runs · 30d horizon · {skuCount} SKUs
       </p>
-      <AuditDetailModal
-        open={detailsOpen} onClose={() => setDetailsOpen(false)}
-        rec={topRecommendation} explanationBullets={explanationBullets}
-        explanationSource={explanationSource} auditLog={auditLog}
-        simulationIterations={simulationIterations}
-      />
+      {detailsOpen && (
+        <AuditDetailModal
+          open onClose={() => setDetailsOpen(false)}
+          rec={topRecommendation} explanationBullets={explanationBullets}
+          explanationSource={explanationSource} auditLog={auditLog}
+          simulationIterations={simulationIterations}
+        />
+      )}
     </section>
   );
 });

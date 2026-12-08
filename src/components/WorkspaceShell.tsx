@@ -1,18 +1,14 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { SettingsModal } from "@/components/SettingsModal";
-import { ShareModal } from "@/components/ShareModal";
+import dynamic from "next/dynamic";
 import type { useStockShield } from "@/hooks/useStockShield";
 import type { ThemeMode } from "@/lib/types";
 
-export type WorkspaceTab = "simulator" | "matrix" | "catalog";
+const SettingsModal = dynamic(() => import("@/components/SettingsModal").then((m) => m.SettingsModal));
+const ShareModal = dynamic(() => import("@/components/ShareModal").then((m) => m.ShareModal));
 
-const TABS: Array<{ id: WorkspaceTab; label: string }> = [
-  { id: "simulator", label: "Disruption & Order Plan" },
-  { id: "matrix", label: "Portfolio & ABC-XYZ Matrix" },
-  { id: "catalog", label: "32-SKU Catalog & Exposure" },
-];
+export type WorkspaceTab = "simulator" | "matrix" | "catalog";
 
 export function WorkspaceTabBar({
   activeTab,
@@ -24,8 +20,8 @@ export function WorkspaceTabBar({
   skuCount: number;
 }) {
   const tabs: Array<{ id: WorkspaceTab; label: string }> = [
-    TABS[0],
-    TABS[1],
+    { id: "simulator", label: "Disruption & Order Plan" },
+    { id: "matrix", label: "Portfolio & ABC-XYZ Matrix" },
     { id: "catalog", label: `${skuCount}-SKU Catalog & Exposure` },
   ];
   return (
@@ -91,22 +87,26 @@ export function WorkspaceModals(props: {
   const { s } = props;
   return (
     <>
-      <SettingsModal
-        open={props.settingsOpen}
-        onClose={props.onCloseSettings}
-        theme={props.theme}
-        onThemeChange={props.onThemeChange}
-        simIterations={s.simIterations}
-        onSimIterationsChange={s.setSimIterations}
-        expeditedEtaDays={s.expeditedEtaDays}
-        onExpeditedEtaChange={s.setExpeditedEtaDays}
-        expeditedPremiumPct={s.expeditedPremiumPct}
-        onExpeditedPremiumChange={s.setExpeditedPremiumPct}
-        voiceLang={s.voiceLang}
-        onVoiceLangChange={s.setVoiceLang}
-        onResetAll={s.resetAll}
-      />
-      <ShareModal open={props.shareOpen} onClose={props.onCloseShare} scenarioLabel={props.activePresetLabel} />
+      {props.settingsOpen && (
+        <SettingsModal
+          open
+          onClose={props.onCloseSettings}
+          theme={props.theme}
+          onThemeChange={props.onThemeChange}
+          simIterations={s.simIterations}
+          onSimIterationsChange={s.setSimIterations}
+          expeditedEtaDays={s.expeditedEtaDays}
+          onExpeditedEtaChange={s.setExpeditedEtaDays}
+          expeditedPremiumPct={s.expeditedPremiumPct}
+          onExpeditedPremiumChange={s.setExpeditedPremiumPct}
+          voiceLang={s.voiceLang}
+          onVoiceLangChange={s.setVoiceLang}
+          onResetAll={s.resetAll}
+        />
+      )}
+      {props.shareOpen && (
+        <ShareModal open onClose={props.onCloseShare} scenarioLabel={props.activePresetLabel} />
+      )}
     </>
   );
 }

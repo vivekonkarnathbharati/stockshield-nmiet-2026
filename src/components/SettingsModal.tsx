@@ -2,6 +2,7 @@
 
 import { Moon, RotateCcw, Sun } from "lucide-react";
 import { ModalDialog } from "@/components/ModalDialog";
+import { VOICE_LANG_OPTIONS } from "@/lib/constants";
 import type { ThemeMode, VoiceLang } from "@/lib/types";
 
 export type { ThemeMode, VoiceLang };
@@ -61,9 +62,9 @@ function SettingsFields(props: Omit<SettingsModalProps, "open" | "onClose" | "on
       <div>
         <label htmlFor="set-voice-lang" className="block font-semibold text-slate-700">Default Voice Recognition Language</label>
         <select id="set-voice-lang" value={props.voiceLang} onChange={(e) => props.onVoiceLangChange(e.target.value as VoiceLang)} className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5">
-          <option value="en-IN">English / Hinglish (en-IN)</option>
-          <option value="hi-IN">Hindi (hi-IN)</option>
-          <option value="mr-IN">Marathi (mr-IN)</option>
+          {VOICE_LANG_OPTIONS.map((opt) => (
+            <option key={opt.value} value={opt.value}>{opt.longLabel}</option>
+          ))}
         </select>
       </div>
     </div>

@@ -5,6 +5,7 @@ import {
   hashSkuSeed,
   runMonteCarloWithMatrix,
 } from "@/lib/engine/monteCarlo";
+import { roundTo } from "@/lib/format";
 import type {
   InventoryMetrics, NormalBaseline, ServiceLevel, SkuItem, SupplyShock,
 } from "@/lib/types";
@@ -12,17 +13,23 @@ import type {
 const BASELINE_CACHE_MAX = 24;
 const normalBaselineCache = new Map<string, NormalBaseline>();
 
+export function getCatalogSignature(skus: readonly SkuItem[]): string {
+  if (skus === SKUS) return "default";
+  return skus
+    .map(
+      (s) =>
+        `${s.id}:${s.supplierId}:${s.category}:${s.isImported ? 1 : 0}:${s.unitCostInr}:${s.holdingCostPct}:${s.orderCostInr}:${s.lineStopCostPerDayInr}:${s.dailyDemandMean}:${s.dailyDemandStd}:${s.baseLeadTimeDays}:${s.currentStock}:${s.onOrderQty}:${s.onOrderEtaDays}`
+    )
+    .join("|");
+}
+
 function buildBaselineCacheKey(
   skus: readonly SkuItem[],
   serviceLevel: ServiceLevel,
   iterations: number,
   baseSeed: number
 ): string {
-  const catalogSig =
-    skus === SKUS
-      ? "default"
-      : skus.map((s) => `${s.id}:${s.currentStock}:${s.onOrderQty}:${s.dailyDemandMean}:${s.baseLeadTimeDays}`).join("|");
-  return `${serviceLevel}:${iterations}:${baseSeed}:${catalogSig}`;
+  return `${serviceLevel}:${iterations}:${baseSeed}:${getCatalogSignature(skus)}`;
 }
 
 export interface OptimizeInput {
@@ -54,28 +61,62 @@ export interface CandidatePo {
   benefitPerRupee: number;
 }
 
-function evalTier(
-  sku: SkuItem, demandMatrix: Float64Array, iterations: number, inTransitEtaDays: number, etaDays: number,
-  orderQty: number, costMult: number, isExpedited: boolean, probBefore: number, daysBefore: number, lossBeforeInr: number
-): CandidatePo | null {
-  const totalCostInr = Math.round(orderQty * sku.unitCostInr * costMult);
+interface TierContext {
+  sku: SkuItem;
+  demandMatrix: Float64Array;
+  iterations: number;
+  inTransitEtaDays: number;
+  probBefore: number;
+  daysBefore: number;
+  lossBeforeInr: number;
+}
+
+interface TierSpec {
+  etaDays: number;
+  orderQty: number;
+  costMult: number;
+  isExpedited: boolean;
+}
+
+export interface BuildCandidatesInput extends TierContext {
+  metrics: InventoryMetrics;
+  input: OptimizeInput;
+}
+
+function evalTier(ctx: TierContext, spec: TierSpec): CandidatePo | null {
+  const totalCostInr = Math.round(spec.orderQty * ctx.sku.unitCostInr * spec.costMult);
   if (totalCostInr <= 0) return null;
   const afterSim = runMonteCarloWithMatrix({
-    sku, demandMatrix, iterations, effectiveLeadTimeDays: etaDays, inTransitEtaDays, extraOrderQty: orderQty, skipBands: true,
+    sku: ctx.sku,
+    demandMatrix: ctx.demandMatrix,
+    iterations: ctx.iterations,
+    effectiveLeadTimeDays: spec.etaDays,
+    inTransitEtaDays: ctx.inTransitEtaDays,
+    extraOrderQty: spec.orderQty,
+    skipBands: true,
   });
-  const lossAvoidedInr = Math.max(0, lossBeforeInr - afterSim.expectedLossInr);
+  const lossAvoidedInr = Math.max(0, ctx.lossBeforeInr - afterSim.expectedLossInr);
   if (lossAvoidedInr <= 0) return null;
   return {
-    sku, demandMatrix, inTransitEtaDays, etaDays, isExpedited, orderQty, totalCostInr, probBefore,
-    probAfter: afterSim.stockoutProb, daysBefore, daysAfter: afterSim.expectedStockoutDays,
-    lossAfterInr: afterSim.expectedLossInr, lossAvoidedInr, benefitPerRupee: lossAvoidedInr / totalCostInr,
+    sku: ctx.sku,
+    demandMatrix: ctx.demandMatrix,
+    inTransitEtaDays: ctx.inTransitEtaDays,
+    etaDays: spec.etaDays,
+    isExpedited: spec.isExpedited,
+    orderQty: spec.orderQty,
+    totalCostInr,
+    probBefore: ctx.probBefore,
+    probAfter: afterSim.stockoutProb,
+    daysBefore: ctx.daysBefore,
+    daysAfter: afterSim.expectedStockoutDays,
+    lossAfterInr: afterSim.expectedLossInr,
+    lossAvoidedInr,
+    benefitPerRupee: lossAvoidedInr / totalCostInr,
   };
 }
 
-export function buildCandidates(
-  sku: SkuItem, metrics: InventoryMetrics, demandMatrix: Float64Array, iterations: number,
-  inTransitEtaDays: number, probBefore: number, daysBefore: number, lossBeforeInr: number, input: OptimizeInput
-): CandidatePo[] {
+export function buildCandidates(params: BuildCandidatesInput): CandidatePo[] {
+  const { sku, metrics, probBefore, input } = params;
   if (probBefore <= 0) return [];
   const threeDay = Math.max(1, Math.round(metrics.effectiveDailyDemand * 3));
   const sevenDay = Math.max(1, Math.round(metrics.effectiveDailyDemand * 7));
@@ -87,15 +128,15 @@ export function buildCandidates(
   ]));
   const list: CandidatePo[] = [];
 
-  for (const qty of tiers) {
-    const c = evalTier(sku, demandMatrix, iterations, inTransitEtaDays, metrics.effectiveLeadTimeDays, qty, 1, false, probBefore, daysBefore, lossBeforeInr);
+  for (const orderQty of tiers) {
+    const c = evalTier(params, { etaDays: metrics.effectiveLeadTimeDays, orderQty, costMult: 1, isExpedited: false });
     if (c) list.push(c);
   }
   const expEta = Math.min(5, Math.max(2, Math.round(input.expeditedEtaDays ?? 3)));
   const expMult = 1 + Math.min(40, Math.max(15, input.expeditedPremiumPct ?? 25)) / 100;
   if (input.allowExpedited && metrics.effectiveLeadTimeDays > expEta) {
-    for (const qty of [threeDay, sevenDay, halfEoq]) {
-      const c = evalTier(sku, demandMatrix, iterations, inTransitEtaDays, expEta, qty, expMult, true, probBefore, daysBefore, lossBeforeInr);
+    for (const orderQty of [threeDay, sevenDay, halfEoq]) {
+      const c = evalTier(params, { etaDays: expEta, orderQty, costMult: expMult, isExpedited: true });
       if (c) list.push(c);
     }
   }
@@ -121,7 +162,7 @@ export function computeNormalBaseline(skus: readonly SkuItem[], serviceLevel: Se
     weightedProb += sim.stockoutProb * sku.lineStopCostPerDayInr;
     expectedLossInr += sim.expectedLossInr;
   }
-  const result = { weightedRiskPct: weight > 0 ? Number(((weightedProb / weight) * 100).toFixed(1)) : 0, atRiskSkuCount, expectedLossInr };
+  const result = { weightedRiskPct: weight > 0 ? roundTo((weightedProb / weight) * 100, 1) : 0, atRiskSkuCount, expectedLossInr };
   if (normalBaselineCache.size >= BASELINE_CACHE_MAX) {
     const oldest = normalBaselineCache.keys().next().value;
     if (oldest) normalBaselineCache.delete(oldest);

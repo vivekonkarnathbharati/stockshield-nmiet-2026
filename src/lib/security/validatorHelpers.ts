@@ -1,9 +1,16 @@
 import { CUSTOMER_NAMES, SUPPLIER_NAMES } from "@/data/skus";
+import {
+  MAX_DELAY_DAYS,
+  MAX_DEMAND_MULT,
+  MIN_DELAY_DAYS,
+  MIN_DEMAND_MULT,
+  SKU_CATEGORIES,
+} from "@/lib/constants";
 import type { AuditEntry, ShockTargetType } from "@/lib/types";
 
 const VALID_SUPPLIER_IDS = new Set(Object.keys(SUPPLIER_NAMES));
 const VALID_CUSTOMER_IDS = new Set(Object.keys(CUSTOMER_NAMES));
-const VALID_CATEGORIES = new Set(["Fasteners", "Bearings", "Gaskets", "Sensors", "Housings"]);
+const VALID_CATEGORIES = new Set<string>(SKU_CATEGORIES);
 const INJECTION_PATTERNS = [
   /ignore\s+(all\s+)?(previous|prior)\s+instructions/i,
   /(disregard|forget)\s+(all\s+)?(previous|prior)\s+instructions/i,
@@ -67,7 +74,7 @@ export function buildBoundsAudit(
       : `delay=${delay.val}d, mult=${mult.val}x`,
     status: clamped ? "clamped" : "accepted",
     reason: clamped
-      ? `Bounded to delay=${delay.val}d [0..90], mult=${mult.val}x [0.5..3.0].`
+      ? `Bounded to delay=${delay.val}d [${MIN_DELAY_DAYS}..${MAX_DELAY_DAYS}], mult=${mult.val}x [${MIN_DEMAND_MULT}..${MAX_DEMAND_MULT.toFixed(1)}].`
       : "Verified entity, bounds, and verbatim evidence quote.",
     evidenceQuote,
   };

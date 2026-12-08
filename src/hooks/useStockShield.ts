@@ -53,16 +53,19 @@ function buildSimpleSetters(setSt: React.Dispatch<React.SetStateAction<Workspace
   };
 }
 
-function useSimulationSync(
-  st: WorkspaceState,
-  stRef: React.RefObject<WorkspaceState>,
-  syncedKeyRef: React.RefObject<string>,
-  syncSeqRef: React.RefObject<number>,
-  abortRef: React.RefObject<AbortController | null>,
-  setSt: React.Dispatch<React.SetStateAction<WorkspaceState>>,
-  setRecalculating: (v: boolean) => void,
-  setSimError: (e: string | null) => void
-) {
+interface SimulationSyncArgs {
+  st: WorkspaceState;
+  stRef: React.RefObject<WorkspaceState>;
+  syncedKeyRef: React.RefObject<string>;
+  syncSeqRef: React.RefObject<number>;
+  abortRef: React.RefObject<AbortController | null>;
+  setSt: React.Dispatch<React.SetStateAction<WorkspaceState>>;
+  setRecalculating: (v: boolean) => void;
+  setSimError: (e: string | null) => void;
+}
+
+function useSimulationSync(args: SimulationSyncArgs) {
+  const { st, stRef, syncedKeyRef, syncSeqRef, abortRef, setSt, setRecalculating, setSimError } = args;
   const simKey = useMemo(() => buildSimKey(st), [st]);
   useEffect(() => {
     if (simKey === syncedKeyRef.current) return;
@@ -110,7 +113,7 @@ export function useStockShield(initialSimulation: SimulationSummary) {
   useEffect(() => { stRef.current = st; });
   useUrlScenarioSync(st, stRef, setSt);
 
-  useSimulationSync(st, stRef, syncedKeyRef, syncSeqRef, abortRef, setSt, setRecalculating, setSimError);
+  useSimulationSync({ st, stRef, syncedKeyRef, syncSeqRef, abortRef, setSt, setRecalculating, setSimError });
 
   const selectPreset = useCallback((presetId: string) => {
     const found = PRESET_SCENARIOS.find((p) => p.id === presetId);
