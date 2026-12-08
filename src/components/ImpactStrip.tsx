@@ -1,11 +1,8 @@
 "use client";
 
 import { IndianRupee, PackageCheck, ShieldAlert, Wallet } from "lucide-react";
+import { fmtInr } from "@/lib/format";
 import type { SimulationSummary } from "@/lib/types";
-
-function fmtInr(amount: number): string {
-  return `₹${Math.round(amount).toLocaleString("en-IN")}`;
-}
 
 function KpiCard({
   title,

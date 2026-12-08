@@ -1,6 +1,10 @@
+import { NextResponse } from "next/server";
 import { SKUS } from "@/data/skus";
 import { sanitizeCustomSkus } from "@/lib/engine/csvImport";
-import type { ServiceLevel, SkuItem } from "@/lib/types";
+import type { OptimizeInput } from "@/lib/engine/knapsack";
+import { readBoundedJson } from "@/lib/security/bodyLimit";
+import { checkRateLimit } from "@/lib/security/rateLimit";
+import type { ServiceLevel, SkuItem, SupplyShock } from "@/lib/types";
 
 export const VALID_SERVICE_LEVELS = new Set<number>([90, 95, 99]);
 export const NO_STORE = { "Cache-Control": "no-store" };
@@ -35,4 +39,36 @@ export function extractSimParams(data: Record<string, unknown>): ExtractedSimPar
   const expeditedPremiumPct = typeof data.expeditedPremiumPct === "number" && Number.isFinite(data.expeditedPremiumPct) ? data.expeditedPremiumPct : undefined;
   const activeSkus = sanitizeCustomSkus(data.customSkus) ?? SKUS;
   return { budgetInr, serviceLevel, allowExpedited, expeditedEtaDays, expeditedPremiumPct, iterations, activeSkus };
+}
+
+export function buildOptimizeInput(p: ExtractedSimParams, shocks: readonly SupplyShock[]): OptimizeInput {
+  return {
+    skus: p.activeSkus,
+    shocks,
+    serviceLevel: p.serviceLevel,
+    budgetInr: p.budgetInr,
+    allowExpedited: p.allowExpedited,
+    expeditedEtaDays: p.expeditedEtaDays,
+    expeditedPremiumPct: p.expeditedPremiumPct,
+    iterations: p.iterations,
+  };
+}
+
+export async function guardJsonPost(
+  req: Request
+): Promise<{ ok: true; data: Record<string, unknown> } | { ok: false; response: NextResponse }> {
+  if (!checkRateLimit(getClientIp(req))) {
+    return {
+      ok: false,
+      response: NextResponse.json({ error: "Rate limit exceeded. Please retry in a moment." }, { status: 429, headers: NO_STORE }),
+    };
+  }
+  const body = await readBoundedJson(req);
+  if (!body.ok) {
+    return {
+      ok: false,
+      response: NextResponse.json({ error: body.error }, { status: body.status, headers: NO_STORE }),
+    };
+  }
+  return { ok: true, data: body.data };
 }

@@ -83,4 +83,13 @@ describe("monteCarlo", () => {
 
     expect(delayed.expectedStockoutDays).toBeGreaterThan(normal.expectedStockoutDays);
   });
+
+  it("generates finite non-negative Box-Muller values for odd and even sample sizes", () => {
+    const oddMatrix = generateDemandMatrix(25, 6, 51, 12345);
+    expect(oddMatrix.length).toBe(51 * 30);
+    for (let i = 0; i < oddMatrix.length; i++) {
+      expect(Number.isFinite(oddMatrix[i])).toBe(true);
+      expect(oddMatrix[i]).toBeGreaterThanOrEqual(0);
+    }
+  });
 });

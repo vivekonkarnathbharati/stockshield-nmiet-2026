@@ -1,4 +1,5 @@
-import { classifyAbcXyz } from "@/lib/engine/abcXyz";
+import { SKUS } from "@/data/skus";
+import { classifyAbcXyz, PRECOMPUTED_ABC_XYZ } from "@/lib/engine/abcXyz";
 import { applyShocksToSku, computeInventoryMetrics } from "@/lib/engine/inventoryMath";
 import {
   buildCandidates,
@@ -78,7 +79,8 @@ function upgradeChosenPos(chosen: Map<string, CandidatePo>, allCandidates: Candi
     else bySku.set(c.sku.id, [c]);
   }
   let used = capitalUsedInr;
-  for (let step = 0; step < allCandidates.length; step++) {
+  const maxSteps = chosen.size * 6;
+  for (let step = 0; step < maxSteps; step++) {
     const best = findBestUpgrade(chosen, bySku, budgetInr - used);
     if (!best) break;
     used += best.deltaCost;
@@ -156,6 +158,6 @@ export function runSimulationAndOptimize(input: OptimizeInput): SimulationSummar
     expectedLossAvoidedInr: Math.max(0, base.expectedLossBeforeInr - expectedLossAfterInr),
     skusProtectedCount: recommendations.length, probReducedCount, atRiskSkuCount: base.atRiskSkuCount,
     simulationIterations: iterations, recommendations, frontierSteps, skuResults: base.skuResults,
-    abcXyzMap: classifyAbcXyz(input.skus), metricsMap: base.metricsMap,
+    abcXyzMap: input.skus === SKUS ? PRECOMPUTED_ABC_XYZ : classifyAbcXyz(input.skus), metricsMap: base.metricsMap,
   };
 }

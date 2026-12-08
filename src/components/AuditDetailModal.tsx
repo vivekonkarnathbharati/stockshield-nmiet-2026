@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useRef } from "react";
-import { CheckCircle2, X } from "lucide-react";
+import { CheckCircle2 } from "lucide-react";
+import { ModalDialog } from "@/components/ModalDialog";
 import type { AuditEntry, PoRecommendation } from "@/lib/types";
 
 interface AuditDetailModalProps {
@@ -34,61 +34,40 @@ function AuditBriefSection({ explanationBullets, explanationSource }: { explanat
 }
 
 export function AuditDetailModal(props: AuditDetailModalProps) {
-  const closeRef = useRef<HTMLButtonElement>(null);
-  const { open, onClose } = props;
-
-  useEffect(() => {
-    if (open) closeRef.current?.focus();
-  }, [open]);
-
-  useEffect(() => {
-    if (!open) return;
-    document.body.style.overflow = "hidden";
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
-    window.addEventListener("keydown", onKey);
-    return () => {
-      document.body.style.overflow = "";
-      window.removeEventListener("keydown", onKey);
-    };
-  }, [open, onClose]);
-
-  if (!open) return null;
-
   return (
-    <div onClick={(e) => { if (e.target === e.currentTarget) onClose(); }} className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/65 p-4" role="presentation">
-      <div role="dialog" aria-modal="true" aria-labelledby="audit-detail-title" className="max-h-[85vh] w-full max-w-lg overflow-y-auto rounded-xl border border-slate-200 bg-white p-5 shadow-lg">
-        <div className="flex items-center justify-between border-b border-slate-200 pb-3">
-          <h2 id="audit-detail-title" className="text-base font-bold text-slate-900">Full Reasoning &amp; Audit Details</h2>
-          <button ref={closeRef} type="button" onClick={props.onClose} aria-label="Close reasoning dialog" className="rounded-lg p-1 text-slate-500 hover:bg-slate-100">
-            <X className="h-4 w-4" aria-hidden="true" />
-          </button>
-        </div>
-        <div className="mt-4 space-y-4 text-xs">
-          {props.rec && (
-            <div className="rounded-lg border border-indigo-200 bg-indigo-50 p-3">
-              <p className="font-bold text-indigo-950">Why {props.rec.skuId} ({props.rec.skuName})?</p>
-              <p className="mt-1 text-slate-700">
-                Highest expected SKU-level loss reduction per rupee within remaining budget; shortens expected shortage duration even if residual 30d stockout probability remains {Math.round(props.rec.stockoutProbAfter * 100)}%.
-              </p>
-            </div>
-          )}
-          <AuditBriefSection explanationBullets={props.explanationBullets} explanationSource={props.explanationSource} />
-          <div>
-            <h3 className="font-bold uppercase tracking-wide text-slate-600">Validation Log ({props.auditLog.length})</h3>
-            <ul className="mt-2 space-y-1.5">
-              {props.auditLog.map((entry, idx) => (
-                <li key={`${entry.target}-${idx}`} className="rounded-lg border border-slate-200 bg-slate-50 p-2">
-                  <p className="font-bold text-slate-900">{entry.target} · {entry.status.toUpperCase()}</p>
-                  <p className="text-slate-600">{entry.reason}</p>
-                </li>
-              ))}
-            </ul>
+    <ModalDialog
+      open={props.open}
+      onClose={props.onClose}
+      titleId="audit-detail-title"
+      title={<>Full Reasoning &amp; Audit Details</>}
+      closeLabel="Close reasoning dialog"
+      panelClassName="max-h-[85vh] max-w-lg overflow-y-auto"
+    >
+      <div className="mt-4 space-y-4 text-xs">
+        {props.rec && (
+          <div className="rounded-lg border border-indigo-200 bg-indigo-50 p-3">
+            <p className="font-bold text-indigo-950">Why {props.rec.skuId} ({props.rec.skuName})?</p>
+            <p className="mt-1 text-slate-700">
+              Highest expected SKU-level loss reduction per rupee within remaining budget; shortens expected shortage duration even if residual 30d stockout probability remains {Math.round(props.rec.stockoutProbAfter * 100)}%.
+            </p>
           </div>
-          <p className="rounded bg-slate-100 px-2.5 py-1.5 text-[11px] text-slate-600">
-            Model: 30d horizon · {props.simulationIterations} seeded CRN runs · Non-negative normal demand · Greedy benefit/₹ heuristic · 32 synthetic SKUs
-          </p>
+        )}
+        <AuditBriefSection explanationBullets={props.explanationBullets} explanationSource={props.explanationSource} />
+        <div>
+          <h3 className="font-bold uppercase tracking-wide text-slate-600">Validation Log ({props.auditLog.length})</h3>
+          <ul className="mt-2 space-y-1.5">
+            {props.auditLog.map((entry, idx) => (
+              <li key={`${entry.target}-${idx}`} className="rounded-lg border border-slate-200 bg-slate-50 p-2">
+                <p className="font-bold text-slate-900">{entry.target} · {entry.status.toUpperCase()}</p>
+                <p className="text-slate-600">{entry.reason}</p>
+              </li>
+            ))}
+          </ul>
         </div>
+        <p className="rounded bg-slate-100 px-2.5 py-1.5 text-[11px] text-slate-600">
+          Model: 30d horizon · {props.simulationIterations} seeded CRN runs · Non-negative normal demand · Greedy benefit/₹ heuristic · Synthetic/imported catalog
+        </p>
       </div>
-    </div>
+    </ModalDialog>
   );
 }

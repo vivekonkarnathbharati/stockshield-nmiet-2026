@@ -53,4 +53,17 @@ describe("knapsack optimizer", () => {
     expect(expResult.capitalUsedInr).toBeLessThanOrEqual(250000);
     expect(expResult.recommendations.some((r) => r.isExpedited && r.etaDays === 3)).toBe(true);
   });
+
+  it("reuses deterministic baselineNormal consistently across budget tiers", () => {
+    const shocks = PRESET_SCENARIOS[1].shocks;
+    const lowBudget = runSimulationAndOptimize({
+      skus: SKUS, shocks, serviceLevel: 95, budgetInr: 100000, iterations: 150,
+    });
+    const highBudget = runSimulationAndOptimize({
+      skus: SKUS, shocks, serviceLevel: 95, budgetInr: 500000, iterations: 150,
+    });
+
+    expect(lowBudget.baselineNormal).toEqual(highBudget.baselineNormal);
+    expect(lowBudget.abcXyzMap["SKU-001"]).toEqual(highBudget.abcXyzMap["SKU-001"]);
+  });
 });

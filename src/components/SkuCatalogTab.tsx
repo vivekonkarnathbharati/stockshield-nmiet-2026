@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { Download, RotateCcw, Upload } from "lucide-react";
 import { SAMPLE_SKU_CSV, type CsvImportSummary } from "@/lib/engine/csvImport";
-import type { SimulationSummary, SkuCategory, SkuItem, SupplierId } from "@/lib/types";
+import type { SimulationSummary, SkuCategory, SkuItem } from "@/lib/types";
 
 interface SkuCatalogTabProps {
   skus: readonly SkuItem[];
@@ -17,7 +17,6 @@ interface SkuCatalogTabProps {
 }
 
 type SortKey = "risk" | "cover" | "stopCost";
-const SUPPLIERS: readonly ("ALL" | SupplierId)[] = ["ALL", "SUP-CHAKAN", "SUP-PCMC", "SUP-TALEGAON", "SUP-IMPORT"];
 const CATEGORIES: readonly ("ALL" | SkuCategory)[] = ["ALL", "Fasteners", "Bearings", "Gaskets", "Sensors", "Housings"];
 
 function downloadSampleCsv() {
@@ -82,11 +81,12 @@ function CsvToolbar({ isCustomCatalog, onImportCsvText, onResetCatalog }: { isCu
 }
 
 function CatalogFilters({
-  search, onSearchChange, sortBy, onSortChange, supplier, onSupplierChange, category, onCategoryChange, onlyAtRisk, onAtRiskChange,
+  search, onSearchChange, sortBy, onSortChange, supplier, onSupplierChange, suppliers, category, onCategoryChange, onlyAtRisk, onAtRiskChange,
 }: {
   search: string; onSearchChange: (v: string) => void;
   sortBy: SortKey; onSortChange: (v: SortKey) => void;
-  supplier: "ALL" | SupplierId; onSupplierChange: (v: "ALL" | SupplierId) => void;
+  supplier: string; onSupplierChange: (v: string) => void;
+  suppliers: readonly string[];
   category: "ALL" | SkuCategory; onCategoryChange: (v: "ALL" | SkuCategory) => void;
   onlyAtRisk: boolean; onAtRiskChange: (v: boolean) => void;
 }) {
@@ -104,8 +104,8 @@ function CatalogFilters({
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <label htmlFor="cat-supplier" className="sr-only">Filter by supplier</label>
-        <select id="cat-supplier" value={supplier} onChange={(e) => onSupplierChange(e.target.value as "ALL" | SupplierId)} className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 font-medium">
-          {SUPPLIERS.map((s) => (<option key={s} value={s}>{s === "ALL" ? "All Suppliers" : s}</option>))}
+        <select id="cat-supplier" value={supplier} onChange={(e) => onSupplierChange(e.target.value)} className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 font-medium">
+          {suppliers.map((s) => (<option key={s} value={s}>{s === "ALL" ? "All Suppliers" : s}</option>))}
         </select>
         <label htmlFor="cat-category" className="sr-only">Filter by category</label>
         <select id="cat-category" value={category} onChange={(e) => onCategoryChange(e.target.value as "ALL" | SkuCategory)} className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 font-medium">
@@ -123,9 +123,14 @@ function CatalogFilters({
 export function SkuCatalogTab(props: SkuCatalogTabProps) {
   const [search, setSearch] = useState("");
   const [sortBy, setSortBy] = useState<SortKey>("risk");
-  const [supplier, setSupplier] = useState<"ALL" | SupplierId>("ALL");
+  const [supplier, setSupplier] = useState<string>("ALL");
   const [category, setCategory] = useState<"ALL" | SkuCategory>("ALL");
   const [onlyAtRisk, setOnlyAtRisk] = useState(false);
+
+  const suppliers = useMemo(
+    () => ["ALL", ...Array.from(new Set(props.skus.map((s) => s.supplierId)))],
+    [props.skus]
+  );
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -160,7 +165,7 @@ export function SkuCatalogTab(props: SkuCatalogTabProps) {
         </p>
       )}
       {props.csvError && <p role="alert" className="mt-2 text-xs font-medium text-rose-700">{props.csvError}</p>}
-      <CatalogFilters search={search} onSearchChange={setSearch} sortBy={sortBy} onSortChange={setSortBy} supplier={supplier} onSupplierChange={setSupplier} category={category} onCategoryChange={setCategory} onlyAtRisk={onlyAtRisk} onAtRiskChange={setOnlyAtRisk} />
+      <CatalogFilters search={search} onSearchChange={setSearch} sortBy={sortBy} onSortChange={setSortBy} supplier={supplier} onSupplierChange={setSupplier} suppliers={suppliers} category={category} onCategoryChange={setCategory} onlyAtRisk={onlyAtRisk} onAtRiskChange={setOnlyAtRisk} />
       <div className="mt-3 overflow-x-auto">
         <table className="w-full text-left text-xs text-slate-800">
           <thead className="border-b border-slate-200 text-slate-500">

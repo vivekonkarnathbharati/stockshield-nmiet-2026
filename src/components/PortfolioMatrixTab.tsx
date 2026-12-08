@@ -1,5 +1,6 @@
 "use client";
 
+import { useMemo } from "react";
 import { CUSTOMER_NAMES, SUPPLIER_NAMES } from "@/data/skus";
 import type { CustomerId, SimulationSummary, SkuItem, SupplierId } from "@/lib/types";
 
@@ -48,8 +49,7 @@ function HealthBarRow({ label, counts, total }: { label: string; counts: { criti
   );
 }
 
-function MatrixCell({ code, skus, simulation, onInspectSku }: { code: string; skus: readonly SkuItem[]; simulation: SimulationSummary; onInspectSku: (skuId: string) => void }) {
-  const matching = skus.filter((s) => simulation.abcXyzMap[s.id]?.combined === code);
+function MatrixCell({ code, matching, simulation, onInspectSku }: { code: string; matching: readonly SkuItem[]; simulation: SimulationSummary; onInspectSku: (skuId: string) => void }) {
   const totalSpend = matching.reduce((sum, s) => sum + (simulation.abcXyzMap[s.id]?.annualValueInr ?? 0), 0);
   const atRisk = matching.filter((s) => (simulation.skuResults[s.id]?.stockoutProbBefore ?? 0) > 0.05).length;
   const topExposed = [...matching].sort(
@@ -142,8 +142,18 @@ function CustomerExposureSection({ skus, simulation }: { skus: readonly SkuItem[
 }
 
 export function PortfolioMatrixTab({ skus, simulation, onInspectSku }: PortfolioMatrixTabProps) {
-  const before = countHealth(skus, simulation, "before");
-  const after = countHealth(skus, simulation, "after");
+  const before = useMemo(() => countHealth(skus, simulation, "before"), [skus, simulation]);
+  const after = useMemo(() => countHealth(skus, simulation, "after"), [skus, simulation]);
+  const byCell = useMemo(() => {
+    const map = new Map<string, SkuItem[]>();
+    for (const sku of skus) {
+      const code = simulation.abcXyzMap[sku.id]?.combined ?? "";
+      const list = map.get(code);
+      if (list) list.push(sku);
+      else map.set(code, [sku]);
+    }
+    return map;
+  }, [skus, simulation.abcXyzMap]);
 
   return (
     <div className="flex flex-col gap-5">
@@ -166,7 +176,7 @@ export function PortfolioMatrixTab({ skus, simulation, onInspectSku }: Portfolio
         <p className="mt-0.5 text-xs text-slate-600">Annual consumption value (A/B/C) vs. demand volatility CV (X/Y/Z). Click any populated cell to inspect its highest-exposure SKU.</p>
         <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
           {ABC_ROWS.map((abc) => XYZ_COLS.map((xyz) => (
-            <MatrixCell key={`${abc}${xyz}`} code={`${abc}${xyz}`} skus={skus} simulation={simulation} onInspectSku={onInspectSku} />
+            <MatrixCell key={`${abc}${xyz}`} code={`${abc}${xyz}`} matching={byCell.get(`${abc}${xyz}`) ?? []} simulation={simulation} onInspectSku={onInspectSku} />
           )))}
         </div>
       </section>

@@ -1,3 +1,4 @@
+import { SKUS } from "@/data/skus";
 import { computeInventoryMetrics } from "@/lib/engine/inventoryMath";
 import {
   generateDemandMatrix,
@@ -7,6 +8,22 @@ import {
 import type {
   InventoryMetrics, NormalBaseline, ServiceLevel, SkuItem, SupplyShock,
 } from "@/lib/types";
+
+const BASELINE_CACHE_MAX = 24;
+const normalBaselineCache = new Map<string, NormalBaseline>();
+
+function buildBaselineCacheKey(
+  skus: readonly SkuItem[],
+  serviceLevel: ServiceLevel,
+  iterations: number,
+  baseSeed: number
+): string {
+  const catalogSig =
+    skus === SKUS
+      ? "default"
+      : skus.map((s) => `${s.id}:${s.currentStock}:${s.onOrderQty}:${s.dailyDemandMean}:${s.baseLeadTimeDays}`).join("|");
+  return `${serviceLevel}:${iterations}:${baseSeed}:${catalogSig}`;
+}
 
 export interface OptimizeInput {
   skus: readonly SkuItem[];
@@ -86,6 +103,10 @@ export function buildCandidates(
 }
 
 export function computeNormalBaseline(skus: readonly SkuItem[], serviceLevel: ServiceLevel, iterations: number, baseSeed: number): NormalBaseline {
+  const key = buildBaselineCacheKey(skus, serviceLevel, iterations, baseSeed);
+  const cached = normalBaselineCache.get(key);
+  if (cached) return cached;
+
   let weight = 0;
   let weightedProb = 0;
   let expectedLossInr = 0;
@@ -100,5 +121,11 @@ export function computeNormalBaseline(skus: readonly SkuItem[], serviceLevel: Se
     weightedProb += sim.stockoutProb * sku.lineStopCostPerDayInr;
     expectedLossInr += sim.expectedLossInr;
   }
-  return { weightedRiskPct: weight > 0 ? Number(((weightedProb / weight) * 100).toFixed(1)) : 0, atRiskSkuCount, expectedLossInr };
+  const result = { weightedRiskPct: weight > 0 ? Number(((weightedProb / weight) * 100).toFixed(1)) : 0, atRiskSkuCount, expectedLossInr };
+  if (normalBaselineCache.size >= BASELINE_CACHE_MAX) {
+    const oldest = normalBaselineCache.keys().next().value;
+    if (oldest) normalBaselineCache.delete(oldest);
+  }
+  normalBaselineCache.set(key, result);
+  return result;
 }

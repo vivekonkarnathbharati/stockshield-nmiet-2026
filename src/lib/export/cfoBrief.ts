@@ -1,8 +1,5 @@
+import { fmtInr } from "@/lib/format";
 import type { SimulationSummary } from "@/lib/types";
-
-function fmtInr(amount: number): string {
-  return `₹${Math.round(amount).toLocaleString("en-IN")}`;
-}
 
 /** Deterministic executive PO approval brief built strictly from simulation metrics. */
 export function buildCfoBrief(simulation: SimulationSummary): string {

@@ -23,18 +23,7 @@ export function hashSkuSeed(skuId: string, baseSeed: number): number {
   return hash;
 }
 
-function sampleNormalNonNegative(
-  rng: () => number,
-  mean: number,
-  std: number
-): number {
-  const u1 = Math.max(1e-9, rng());
-  const u2 = rng();
-  const z = Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2);
-  return Math.max(0, mean + std * z);
-}
-
-/** Pre-generates Common Random Numbers demand paths for a SKU. */
+/** Pre-generates Common Random Numbers demand paths using paired Box-Muller normals. */
 export function generateDemandMatrix(
   mean: number,
   std: number,
@@ -42,9 +31,19 @@ export function generateDemandMatrix(
   seed: number
 ): Float64Array {
   const rng = createMulberry32(seed);
-  const matrix = new Float64Array(iterations * HORIZON_DAYS);
-  for (let i = 0; i < matrix.length; i++) {
-    matrix[i] = sampleNormalNonNegative(rng, mean, std);
+  const len = iterations * HORIZON_DAYS;
+  const matrix = new Float64Array(len);
+  const twoPi = 2 * Math.PI;
+
+  for (let i = 0; i < len; i += 2) {
+    const u1 = Math.max(1e-9, rng());
+    const u2 = rng();
+    const mag = Math.sqrt(-2 * Math.log(u1));
+    const angle = twoPi * u2;
+    matrix[i] = Math.max(0, mean + std * (mag * Math.cos(angle)));
+    if (i + 1 < len) {
+      matrix[i + 1] = Math.max(0, mean + std * (mag * Math.sin(angle)));
+    }
   }
   return matrix;
 }
@@ -114,8 +113,8 @@ export function runMonteCarloWithMatrix(input: MonteCarloInput): MonteCarloOutpu
 
   const bands: DailyBand[] = dailySnapshots
     ? dailySnapshots.map((arr, idx) => {
-        const sorted = Float64Array.from(arr).sort();
-        return { day: idx + 1, p10: percentile(sorted, 0.1), p50: percentile(sorted, 0.5), p90: percentile(sorted, 0.9) };
+        arr.sort();
+        return { day: idx + 1, p10: percentile(arr, 0.1), p50: percentile(arr, 0.5), p90: percentile(arr, 0.9) };
       })
     : [];
 

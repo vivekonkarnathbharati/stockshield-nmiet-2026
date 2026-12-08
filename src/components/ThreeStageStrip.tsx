@@ -1,10 +1,7 @@
 "use client";
 
+import { fmtLakh } from "@/lib/format";
 import type { SimulationSummary } from "@/lib/types";
-
-function fmtLakh(amount: number): string {
-  return `₹${(amount / 100000).toFixed(1)}L`;
-}
 
 export function ThreeStageStrip({ simulation }: { simulation: SimulationSummary }) {
   const normal = simulation.baselineNormal;

@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { AlertCircle, Check, Copy, MessageCircle, X } from "lucide-react";
+import { useState } from "react";
+import { AlertCircle, Check, Copy, MessageCircle } from "lucide-react";
+import { ModalDialog } from "@/components/ModalDialog";
 import { buildDraftText, type DraftIntent, type DraftLang } from "@/lib/export/poMessageDrafts";
 import type { PoRecommendation } from "@/lib/types";
 
@@ -74,25 +75,9 @@ function DraftActionsBar({ copied, waHref, onCopy }: { copied: boolean; waHref: 
 }
 
 export function PoMessageModal({ open, rec, onClose }: PoMessageModalProps) {
-  const closeRef = useRef<HTMLButtonElement>(null);
   const [intent, setIntent] = useState<DraftIntent>("expedite");
   const [lang, setLang] = useState<DraftLang>("en");
   const [copied, setCopied] = useState(false);
-
-  useEffect(() => {
-    if (open) closeRef.current?.focus();
-  }, [open]);
-
-  useEffect(() => {
-    if (!open) return;
-    document.body.style.overflow = "hidden";
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
-    window.addEventListener("keydown", onKey);
-    return () => {
-      document.body.style.overflow = "";
-      window.removeEventListener("keydown", onKey);
-    };
-  }, [open, onClose]);
 
   if (!open || !rec) return null;
 
@@ -107,29 +92,28 @@ export function PoMessageModal({ open, rec, onClose }: PoMessageModalProps) {
   };
 
   return (
-    <div onClick={(e) => { if (e.target === e.currentTarget) onClose(); }} className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/65 p-4" role="presentation">
-      <div role="dialog" aria-modal="true" aria-labelledby="po-message-modal-title" className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-xl border border-slate-200 bg-white p-5 shadow-lg">
-        <div className="flex items-center justify-between border-b border-slate-200 pb-3">
-          <h2 id="po-message-modal-title" className="text-base font-bold text-slate-900">Supplier Action Copilot</h2>
-          <button ref={closeRef} type="button" onClick={onClose} aria-label="Close supplier message dialog" className="rounded-lg p-1 text-slate-500 hover:bg-slate-100">
-            <X className="h-4 w-4" aria-hidden="true" />
-          </button>
+    <ModalDialog
+      open={open}
+      onClose={onClose}
+      titleId="po-message-modal-title"
+      title="Supplier Action Copilot"
+      closeLabel="Close supplier message dialog"
+      panelClassName="max-h-[90vh] max-w-lg overflow-y-auto"
+    >
+      <div className="mt-4 space-y-3">
+        <PoFactsBar rec={rec} />
+        <OptionGroup label="Message Intent" options={INTENTS} value={intent} onChange={(v) => { setCopied(false); setIntent(v); }} />
+        <OptionGroup label="Language" options={LANGS} value={lang} onChange={(v) => { setCopied(false); setLang(v); }} />
+        <div>
+          <label htmlFor="po-draft-preview" className="block text-[11px] font-bold uppercase tracking-wide text-slate-600">Generated Draft</label>
+          <textarea id="po-draft-preview" readOnly value={draft} className="mt-1.5 h-36 w-full resize-none rounded-lg border border-slate-300 bg-slate-50 p-3 text-xs leading-relaxed text-slate-900 focus:border-[#4f46e5] focus:outline-none" />
         </div>
-        <div className="mt-4 space-y-3">
-          <PoFactsBar rec={rec} />
-          <OptionGroup label="Message Intent" options={INTENTS} value={intent} onChange={(v) => { setCopied(false); setIntent(v); }} />
-          <OptionGroup label="Language" options={LANGS} value={lang} onChange={(v) => { setCopied(false); setLang(v); }} />
-          <div>
-            <label htmlFor="po-draft-preview" className="block text-[11px] font-bold uppercase tracking-wide text-slate-600">Generated Draft</label>
-            <textarea id="po-draft-preview" readOnly value={draft} className="mt-1.5 h-36 w-full resize-none rounded-lg border border-slate-300 bg-slate-50 p-3 text-xs leading-relaxed text-slate-900 focus:border-[#4f46e5] focus:outline-none" />
-          </div>
-          <p className="flex items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] font-medium text-amber-950">
-            <AlertCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            Review commercial terms before sending.
-          </p>
-          <DraftActionsBar copied={copied} waHref={waHref} onCopy={handleCopy} />
-        </div>
+        <p className="flex items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] font-medium text-amber-950">
+          <AlertCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          Review commercial terms before sending.
+        </p>
+        <DraftActionsBar copied={copied} waHref={waHref} onCopy={handleCopy} />
       </div>
-    </div>
+    </ModalDialog>
   );
 }

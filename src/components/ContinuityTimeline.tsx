@@ -1,5 +1,6 @@
 "use client";
 
+import { useMemo } from "react";
 import { ClockAlert } from "lucide-react";
 import {
   buildCustomerRow,
@@ -56,7 +57,10 @@ function TimelineBarRow({ row }: { row: CustomerTimelineRowData }) {
 }
 
 export function ContinuityTimeline({ skus, simulation }: ContinuityTimelineProps) {
-  const rows = CUSTOMER_IDS.map((custId) => buildCustomerRow(custId, skus, simulation));
+  const rows = useMemo(
+    () => CUSTOMER_IDS.map((custId) => buildCustomerRow(custId, skus, simulation)),
+    [skus, simulation]
+  );
 
   return (
     <section aria-label="Production Continuity Timeline" className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs">

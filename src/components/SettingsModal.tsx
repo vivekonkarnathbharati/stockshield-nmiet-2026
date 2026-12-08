@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useRef } from "react";
-import { Moon, RotateCcw, Sun, X } from "lucide-react";
+import { Moon, RotateCcw, Sun } from "lucide-react";
+import { ModalDialog } from "@/components/ModalDialog";
 
 export type VoiceLang = "en-IN" | "hi-IN" | "mr-IN";
 export type ThemeMode = "dark" | "light";
@@ -71,50 +71,29 @@ function SettingsFields(props: Omit<SettingsModalProps, "open" | "onClose" | "on
 }
 
 export function SettingsModal(props: SettingsModalProps) {
-  const closeRef = useRef<HTMLButtonElement>(null);
-  const { open, onClose } = props;
-
-  useEffect(() => {
-    if (open) closeRef.current?.focus();
-  }, [open]);
-
-  useEffect(() => {
-    if (!open) return;
-    document.body.style.overflow = "hidden";
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
-    window.addEventListener("keydown", onKey);
-    return () => {
-      document.body.style.overflow = "";
-      window.removeEventListener("keydown", onKey);
-    };
-  }, [open, onClose]);
-
-  if (!open) return null;
-
   return (
-    <div onClick={(e) => { if (e.target === e.currentTarget) onClose(); }} className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4" role="presentation">
-      <div role="dialog" aria-modal="true" aria-labelledby="settings-title" className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-5 shadow-lg">
-        <div className="flex items-center justify-between border-b border-slate-200 pb-3">
-          <h2 id="settings-title" className="text-base font-bold text-slate-900">Simulation &amp; Appearance Settings</h2>
-          <button ref={closeRef} type="button" onClick={props.onClose} aria-label="Close settings" className="rounded-lg p-1 text-slate-500 hover:bg-slate-100">
-            <X className="h-4 w-4" aria-hidden="true" />
-          </button>
-        </div>
-        <SettingsFields
-          theme={props.theme} onThemeChange={props.onThemeChange}
-          simIterations={props.simIterations} onSimIterationsChange={props.onSimIterationsChange}
-          expeditedEtaDays={props.expeditedEtaDays} onExpeditedEtaChange={props.onExpeditedEtaChange}
-          expeditedPremiumPct={props.expeditedPremiumPct} onExpeditedPremiumChange={props.onExpeditedPremiumChange}
-          voiceLang={props.voiceLang} onVoiceLangChange={props.onVoiceLangChange}
-        />
-        <div className="mt-5 flex items-center justify-between border-t border-slate-200 pt-3">
-          <button type="button" onClick={() => { props.onResetAll(); props.onClose(); }} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">
-            <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-            Reset All Defaults
-          </button>
-          <button type="button" onClick={props.onClose} className="rounded-lg bg-[#4f46e5] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#4338ca]">Done</button>
-        </div>
+    <ModalDialog
+      open={props.open}
+      onClose={props.onClose}
+      titleId="settings-title"
+      title={<>Simulation &amp; Appearance Settings</>}
+      closeLabel="Close settings"
+      backdropClassName="bg-slate-950/60"
+    >
+      <SettingsFields
+        theme={props.theme} onThemeChange={props.onThemeChange}
+        simIterations={props.simIterations} onSimIterationsChange={props.onSimIterationsChange}
+        expeditedEtaDays={props.expeditedEtaDays} onExpeditedEtaChange={props.onExpeditedEtaChange}
+        expeditedPremiumPct={props.expeditedPremiumPct} onExpeditedPremiumChange={props.onExpeditedPremiumChange}
+        voiceLang={props.voiceLang} onVoiceLangChange={props.onVoiceLangChange}
+      />
+      <div className="mt-5 flex items-center justify-between border-t border-slate-200 pt-3">
+        <button type="button" onClick={() => { props.onResetAll(); props.onClose(); }} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">
+          <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+          Reset All Defaults
+        </button>
+        <button type="button" onClick={props.onClose} className="rounded-lg bg-[#4f46e5] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#4338ca]">Done</button>
       </div>
-    </div>
+    </ModalDialog>
   );
 }

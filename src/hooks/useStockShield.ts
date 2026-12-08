@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { VoiceLang } from "@/components/SettingsModal";
 import { PRESET_SCENARIOS } from "@/data/presets";
 import { SKUS } from "@/data/skus";
@@ -95,7 +95,7 @@ export function useStockShield(initialSimulation: SimulationSummary) {
   const syncSeqRef = useRef(0);
   const analyzeSeqRef = useRef(0);
   const abortRef = useRef<AbortController | null>(null);
-  const syncedKeyRef = useRef<string>(buildSimKey(createInitialState(initialSimulation)));
+  const syncedKeyRef = useRef<string>(buildSimKey(st));
   const stRef = useRef(st);
   useEffect(() => { stRef.current = st; });
   useEffect(() => {
@@ -146,5 +146,8 @@ export function useStockShield(initialSimulation: SimulationSummary) {
     setSt(init);
   }, [initialSimulation]);
 
-  return { ...st, loading, recalculating, error, simError, csvError, selectPreset, analyzeMessage, resetAll, ...buildSimpleSetters(setSt, setCsvError), exportCsv: () => downloadPoCsv(st.simulation.recommendations) };
+  const simpleSetters = useMemo(() => buildSimpleSetters(setSt, setCsvError), []);
+  const exportCsv = useCallback(() => downloadPoCsv(stRef.current.simulation.recommendations), []);
+
+  return { ...st, loading, recalculating, error, simError, csvError, selectPreset, analyzeMessage, resetAll, ...simpleSetters, exportCsv };
 }

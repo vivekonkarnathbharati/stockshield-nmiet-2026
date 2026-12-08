@@ -25,6 +25,8 @@ export function checkRateLimit(ip: string, now: number = Date.now()): boolean {
   }
 
   existing.count += 1;
+  buckets.delete(ip);
+  buckets.set(ip, existing);
   return true;
 }
 
