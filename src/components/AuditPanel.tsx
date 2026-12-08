@@ -52,6 +52,33 @@ function TopDecisionCard({ rec, onOpenDetails }: { rec?: PoRecommendation; onOpe
   );
 }
 
+function AuditListSection({ auditLog }: { auditLog: AuditEntry[] }) {
+  const acceptedCount = auditLog.filter((e) => e.status === "accepted").length;
+  const clampedRejectedCount = auditLog.length - acceptedCount;
+  return (
+    <div className="space-y-2 border-t border-slate-200 pt-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-xs font-bold text-slate-800">AI Extraction &amp; Validation ({auditLog.length})</p>
+        <div className="flex items-center gap-1.5 text-[10px] font-bold">
+          <span className="rounded border border-emerald-300 bg-emerald-100 px-1.5 py-0.5 text-emerald-900">Accepted: {acceptedCount}</span>
+          <span className="rounded border border-amber-300 bg-amber-100 px-1.5 py-0.5 text-amber-900">Clamped/Rejected: {clampedRejectedCount}</span>
+        </div>
+      </div>
+      <ul className="space-y-1.5 text-xs">
+        {auditLog.map((entry, idx) => (
+          <li key={`${entry.target}-${idx}`} className="rounded-lg border border-slate-200 bg-slate-50 p-2">
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-bold text-slate-900">{entry.target} <span className="font-normal text-slate-600">({entry.proposed})</span></span>
+              <span className={`rounded border px-1.5 py-0.5 text-[10px] font-bold uppercase ${statusBadgeClass(entry.status)}`}>{entry.status}</span>
+            </div>
+            {entry.evidenceQuote && <p className="mt-0.5 italic text-slate-600">Evidence: &ldquo;{entry.evidenceQuote}&rdquo;</p>}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 export function AuditPanel({
   auditLog, source, fallbackReason, explanationBullets, explanationSource, simulationIterations, skuCount, topRecommendation,
 }: AuditPanelProps) {
@@ -85,20 +112,7 @@ export function AuditPanel({
           <span><strong>Fallback Activated:</strong> {fallbackReason}</span>
         </div>
       )}
-      <div className="space-y-2 border-t border-slate-200 pt-2">
-        <p className="text-xs font-bold text-slate-800">AI Extraction &amp; Validation ({auditLog.length})</p>
-        <ul className="space-y-1.5 text-xs">
-          {auditLog.map((entry, idx) => (
-            <li key={`${entry.target}-${idx}`} className="rounded-lg border border-slate-200 bg-slate-50 p-2">
-              <div className="flex items-center justify-between gap-2">
-                <span className="font-bold text-slate-900">{entry.target} <span className="font-normal text-slate-600">({entry.proposed})</span></span>
-                <span className={`rounded border px-1.5 py-0.5 text-[10px] font-bold uppercase ${statusBadgeClass(entry.status)}`}>{entry.status}</span>
-              </div>
-              {entry.evidenceQuote && <p className="mt-0.5 italic text-slate-600">Evidence: &ldquo;{entry.evidenceQuote}&rdquo;</p>}
-            </li>
-          ))}
-        </ul>
-      </div>
+      <AuditListSection auditLog={auditLog} />
       <p className="rounded bg-slate-100 px-2.5 py-1.5 text-[11px] text-slate-600">
         {simulationIterations} seeded CRN runs · 30d horizon · {skuCount} SKUs
       </p>

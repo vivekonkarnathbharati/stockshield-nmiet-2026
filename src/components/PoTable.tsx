@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { AlertTriangle, MessageSquareText, X, Zap } from "lucide-react";
+import { AlertTriangle, Check, Copy, MessageSquareText, X, Zap } from "lucide-react";
 import { PoMessageModal } from "@/components/PoMessageModal";
-import type { AbcXyzClass, PoRecommendation, SkuItem, SkuSimulation } from "@/lib/types";
+import { buildCfoBrief } from "@/lib/export/cfoBrief";
+import type { AbcXyzClass, PoRecommendation, SimulationSummary, SkuItem, SkuSimulation } from "@/lib/types";
 
 interface PoTableProps {
   skus: readonly SkuItem[];
@@ -12,6 +13,7 @@ interface PoTableProps {
   abcXyzMap: Record<string, AbcXyzClass>;
   budgetInr: number;
   capitalUsedInr: number;
+  simulation?: SimulationSummary;
   selectedSkuId?: string;
   allowExpedited?: boolean;
   onEnableExpedited?: () => void;
@@ -135,18 +137,19 @@ function ResidualRiskBox({ skus, recommendations, skuResults, allowExpedited, on
   );
 }
 
-export function PoTable({ skus, recommendations, skuResults, abcXyzMap, budgetInr, capitalUsedInr, selectedSkuId, allowExpedited, onEnableExpedited, onSelectSku }: PoTableProps) {
-  const [draftRec, setDraftRec] = useState<PoRecommendation | null>(null);
+function PoTableHeader({
+  budgetInr, capitalUsedInr, copiedBrief, onCopyBrief,
+}: { budgetInr: number; capitalUsedInr: number; copiedBrief: boolean; onCopyBrief: () => void }) {
   const remaining = Math.max(0, budgetInr - capitalUsedInr);
   const pctUsed = budgetInr > 0 ? Math.min(100, Math.round((capitalUsedInr / budgetInr) * 100)) : 0;
 
   return (
-    <section aria-label="Recommended Purchase Orders" className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-base font-bold text-slate-900">Budget-Capped Purchase Order Plan</h2>
-          <p className="text-xs text-slate-600">Ranked by SKU-level loss proxy avoided per ₹1 spent (select any component to inspect fan chart)</p>
-        </div>
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <h2 className="text-base font-bold text-slate-900">Budget-Capped Purchase Order Plan</h2>
+        <p className="text-xs text-slate-600">Ranked by SKU-level loss proxy avoided per ₹1 spent (select any component to inspect fan chart)</p>
+      </div>
+      <div className="flex flex-wrap items-center gap-3">
         <div className="flex flex-col items-end gap-1">
           <p className="text-xs font-semibold text-slate-800">
             Budget Used: {pctUsed}% · ₹{capitalUsedInr.toLocaleString("en-IN")} allocated ·{" "}
@@ -156,7 +159,45 @@ export function PoTable({ skus, recommendations, skuResults, abcXyzMap, budgetIn
             <div style={{ width: `${pctUsed}%` }} className="h-full rounded-full bg-[#4f46e5]" />
           </div>
         </div>
+        <button
+          type="button"
+          onClick={onCopyBrief}
+          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:border-[#4f46e5] hover:bg-slate-50"
+        >
+          {copiedBrief ? <Check className="h-3.5 w-3.5 text-emerald-600" aria-hidden="true" /> : <Copy className="h-3.5 w-3.5" aria-hidden="true" />}
+          {copiedBrief ? "Copied Brief" : "Copy CFO Brief"}
+        </button>
       </div>
+    </div>
+  );
+}
+
+export function PoTable({ skus, recommendations, skuResults, abcXyzMap, budgetInr, capitalUsedInr, simulation, selectedSkuId, allowExpedited, onEnableExpedited, onSelectSku }: PoTableProps) {
+  const [draftRec, setDraftRec] = useState<PoRecommendation | null>(null);
+  const [copiedBrief, setCopiedBrief] = useState(false);
+
+  const handleCopyBrief = () => {
+    if (typeof navigator === "undefined" || !navigator.clipboard) return;
+    const summary: SimulationSummary = simulation ?? {
+      budgetInr, capitalUsedInr, expeditedEnabled: recommendations.some((r) => r.isExpedited),
+      weightedRiskBeforePct: 0, weightedRiskAfterPct: 0,
+      expectedLossBeforeInr: Object.values(skuResults).reduce((s, r) => s + r.expectedLossBeforeInr, 0),
+      expectedLossAfterInr: Object.values(skuResults).reduce((s, r) => s + r.expectedLossAfterInr, 0),
+      expectedLossAvoidedInr: recommendations.reduce((s, r) => s + r.expectedLossAvoidedInr, 0),
+      skusProtectedCount: recommendations.length,
+      probReducedCount: recommendations.filter((r) => r.stockoutProbAfter < r.stockoutProbBefore).length,
+      atRiskSkuCount: Object.values(skuResults).filter((r) => r.stockoutProbBefore > 0.05).length,
+      simulationIterations: 500, recommendations, skuResults, abcXyzMap, metricsMap: {},
+    };
+    void navigator.clipboard.writeText(buildCfoBrief(summary)).then(() => {
+      setCopiedBrief(true);
+      setTimeout(() => setCopiedBrief(false), 1800);
+    });
+  };
+
+  return (
+    <section aria-label="Recommended Purchase Orders" className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
+      <PoTableHeader budgetInr={budgetInr} capitalUsedInr={capitalUsedInr} copiedBrief={copiedBrief} onCopyBrief={handleCopyBrief} />
 
       {recommendations.length === 0 ? (
         <p className="mt-4 rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm text-slate-700">

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { AuditPanel } from "@/components/AuditPanel";
+import { BudgetFrontier } from "@/components/BudgetFrontier";
 import { ContinuityTimeline } from "@/components/ContinuityTimeline";
 import { DisruptionPanel } from "@/components/DisruptionPanel";
 import { FanChart } from "@/components/FanChart";
@@ -53,10 +54,16 @@ function SimulatorTabView({ s }: { s: ReturnType<typeof useStockShield> }) {
         />
       </div>
       <ContinuityTimeline skus={s.activeSkus} simulation={s.simulation} />
+      <BudgetFrontier
+        simulation={s.simulation}
+        skus={s.activeSkus}
+        budgetInr={s.budgetInr}
+        onSelectBudget={s.setBudgetInr}
+      />
       <PoTable
         skus={s.activeSkus} recommendations={s.simulation.recommendations} skuResults={s.simulation.skuResults}
         abcXyzMap={s.simulation.abcXyzMap} budgetInr={s.simulation.budgetInr}
-        capitalUsedInr={s.simulation.capitalUsedInr} selectedSkuId={s.selectedSkuId}
+        capitalUsedInr={s.simulation.capitalUsedInr} simulation={s.simulation} selectedSkuId={s.selectedSkuId}
         allowExpedited={s.allowExpedited} onEnableExpedited={s.toggleExpedited} onSelectSku={s.setSelectedSkuId}
       />
     </div>
