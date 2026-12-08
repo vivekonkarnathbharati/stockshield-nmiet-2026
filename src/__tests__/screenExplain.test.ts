@@ -3,10 +3,11 @@ import { PRESET_SCENARIOS } from "@/data/presets";
 import { SKUS } from "@/data/skus";
 import { runSimulationAndOptimize } from "@/lib/engine/knapsack";
 import { formatSpokenInr, formatSpokenNumber, integerToIndicWords } from "@/lib/export/indicNumbers";
+import { formatPhoneticInr, formatPhoneticNumber, integerToPhoneticWords } from "@/lib/export/indicPhonetics";
 import { buildScreenExplanation } from "@/lib/export/screenExplain";
 
-describe("indicNumbers", () => {
-  it("converts integers, decimals, and INR amounts into Marathi and Hindi words", () => {
+describe("indicNumbers & indicPhonetics", () => {
+  it("converts integers, decimals, and INR amounts into Marathi and Hindi words and phonetics", () => {
     expect(integerToIndicWords(500, "mr-IN")).toBe("पाचशे");
     expect(integerToIndicWords(30, "mr-IN")).toBe("तीस");
     expect(formatSpokenInr(350000, "mr-IN")).toBe("तीन लाख पन्नास हजार रुपये");
@@ -15,6 +16,11 @@ describe("indicNumbers", () => {
     expect(integerToIndicWords(500, "hi-IN")).toBe("पांच सौ");
     expect(formatSpokenInr(350000, "hi-IN")).toBe("तीन लाख पचास हजार रुपये");
     expect(formatSpokenNumber(14.5, "hi-IN")).toBe("चौदह दशमलव पांच");
+
+    expect(integerToPhoneticWords(500, "mr-IN")).toBe("paach-she");
+    expect(formatPhoneticInr(350000, "mr-IN")).toBe("teen laakh pannaas hazaar rupaye");
+    expect(formatPhoneticNumber(14.5, "mr-IN")).toBe("chauda point paach");
+    expect(formatPhoneticInr(350000, "hi-IN")).toBe("teen laakh pachaas hazaar rupaye");
   });
 });
 
@@ -55,6 +61,10 @@ describe("buildScreenExplanation", () => {
     expect(res.spokenSummaries["hi-IN"]).not.toMatch(/[0-9]/);
     expect(res.spokenSummaries["mr-IN"]).toContain("मॉन्टे कार्लो");
     expect(res.spokenSummaries["mr-IN"]).not.toMatch(/[0-9]/);
+    expect(res.spokenPhonetics["hi-IN"]).toContain("rupaye");
+    expect(res.spokenPhonetics["hi-IN"]).not.toMatch(/[0-9]/);
+    expect(res.spokenPhonetics["mr-IN"]).toContain("rupaye");
+    expect(res.spokenPhonetics["mr-IN"]).not.toMatch(/[0-9]/);
   });
 
   it("handles steady-state zero-shock runs cleanly", () => {

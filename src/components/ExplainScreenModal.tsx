@@ -32,9 +32,16 @@ function cancelSpeech(): void {
   }
 }
 
-function findMatchingVoice(lang: VoiceLang): SpeechSynthesisVoice | undefined {
-  if (!canUseSpeechSynthesis() || typeof window.speechSynthesis.getVoices !== "function") return undefined;
-  const voices = window.speechSynthesis.getVoices();
+function readBrowserVoices(): SpeechSynthesisVoice[] {
+  if (!canUseSpeechSynthesis() || typeof window.speechSynthesis.getVoices !== "function") return [];
+  try {
+    return window.speechSynthesis.getVoices();
+  } catch {
+    return [];
+  }
+}
+
+function findMatchingVoice(voices: readonly SpeechSynthesisVoice[], lang: VoiceLang): SpeechSynthesisVoice | undefined {
   const exact = voices.find((v) => v.lang.toLowerCase() === lang.toLowerCase());
   if (exact) return exact;
   const prefix = lang.slice(0, 2).toLowerCase();
@@ -43,6 +50,14 @@ function findMatchingVoice(lang: VoiceLang): SpeechSynthesisVoice | undefined {
 
 function useSpeechPlayback(open: boolean) {
   const [speaking, setSpeaking] = useState(false);
+  const [voices, setVoices] = useState<SpeechSynthesisVoice[]>(() => readBrowserVoices());
+
+  useEffect(() => {
+    if (!canUseSpeechSynthesis() || typeof window.speechSynthesis.addEventListener !== "function") return;
+    const syncVoices = () => setVoices(readBrowserVoices());
+    window.speechSynthesis.addEventListener("voiceschanged", syncVoices);
+    return () => window.speechSynthesis.removeEventListener("voiceschanged", syncVoices);
+  }, []);
 
   useEffect(() => {
     if (!open) cancelSpeech();
@@ -54,19 +69,17 @@ function useSpeechPlayback(open: boolean) {
     setSpeaking(false);
   };
 
-  const toggleSpeak = (text: string, lang: VoiceLang) => {
+  const speak = (text: string, lang: VoiceLang) => {
     if (!canUseSpeechSynthesis()) return;
-    if (speaking) {
-      stop();
-      return;
-    }
+    if (speaking) { stop(); return; }
     try {
       cancelSpeech();
+      const latestVoices = voices.length > 0 ? voices : readBrowserVoices();
+      const voice = findMatchingVoice(latestVoices, lang);
       const utterance = new SpeechSynthesisUtterance(text);
       utterance.lang = lang;
-      const voice = findMatchingVoice(lang);
       if (voice) utterance.voice = voice;
-      utterance.rate = 1.0;
+      utterance.rate = 0.96;
       utterance.onend = () => setSpeaking(false);
       utterance.onerror = () => setSpeaking(false);
       setSpeaking(true);
@@ -76,7 +89,7 @@ function useSpeechPlayback(open: boolean) {
     }
   };
 
-  return { speaking, speechSupported: canUseSpeechSynthesis(), toggleSpeak, stop };
+  return { speaking, voices, speechSupported: canUseSpeechSynthesis(), speak, stop };
 }
 
 /** Formats all sections, the headline, and the active spoken script into a plain-text briefing. */
@@ -160,10 +173,12 @@ function ExplainSectionsBody({
   explanation,
   lang,
   spokenText,
+  usingPhoneticFallback,
 }: {
   explanation: ScreenExplanation;
   lang: VoiceLang;
   spokenText: string;
+  usingPhoneticFallback: boolean;
 }) {
   return (
     <div className="mt-4 space-y-3 text-xs">
@@ -186,30 +201,31 @@ function ExplainSectionsBody({
           Voice Narration Preview ({lang})
         </p>
         <p className="mt-1 leading-relaxed">{spokenText}</p>
+        {usingPhoneticFallback && (
+          <p className="mt-1.5 text-[11px] font-medium text-emerald-800">
+            No native {lang} TTS voice installed in this browser — Read Aloud speaks phonetic {lang === "mr-IN" ? "Marathi" : "Hindi"} via English (India).
+          </p>
+        )}
       </div>
     </div>
   );
 }
 
-/** Accessible live screen explainer dialog with EN/HI/MR read-aloud support. */
+/** Accessible live screen explainer dialog with EN/HI/MR and phonetic TTS fallback. */
 export function ExplainScreenModal({ open, onClose, context }: ExplainScreenModalProps) {
   const [lang, setLang] = useState<VoiceLang>("en-IN");
   const explanation = useMemo(() => buildScreenExplanation(context), [context]);
-  const spokenText = explanation.spokenSummaries[lang];
-  const fullText = useMemo(() => formatExplanationText(explanation, spokenText), [explanation, spokenText]);
   const { copied, copy, resetCopied } = useCopyToClipboard();
-  const { speaking, speechSupported, toggleSpeak, stop } = useSpeechPlayback(open);
+  const { speaking, voices, speechSupported, speak, stop } = useSpeechPlayback(open);
 
-  const handleLangChange = (next: VoiceLang) => {
-    stop();
-    resetCopied();
-    setLang(next);
-  };
+  const hasNativeIndicVoice = lang === "en-IN" || Boolean(findMatchingVoice(voices, lang));
+  const previewText = explanation.spokenSummaries[lang];
+  const audioText = hasNativeIndicVoice ? previewText : explanation.spokenPhonetics[lang];
+  const audioLang: VoiceLang = hasNativeIndicVoice ? lang : "en-IN";
+  const fullText = useMemo(() => formatExplanationText(explanation, previewText), [explanation, previewText]);
 
-  const handleClose = () => {
-    stop();
-    onClose();
-  };
+  const handleLangChange = (next: VoiceLang) => { stop(); resetCopied(); setLang(next); };
+  const handleClose = () => { stop(); onClose(); };
 
   return (
     <ModalDialog
@@ -220,14 +236,19 @@ export function ExplainScreenModal({ open, onClose, context }: ExplainScreenModa
       closeLabel="Close screen briefing"
       panelClassName="max-h-[90vh] max-w-2xl overflow-y-auto"
     >
-      <ExplainSectionsBody explanation={explanation} lang={lang} spokenText={spokenText} />
+      <ExplainSectionsBody
+        explanation={explanation}
+        lang={lang}
+        spokenText={previewText}
+        usingPhoneticFallback={lang !== "en-IN" && !hasNativeIndicVoice}
+      />
       <ExplainActionBar
         lang={lang}
         onLangChange={handleLangChange}
         speaking={speaking}
         speechSupported={speechSupported}
         copied={copied}
-        onToggleSpeak={() => toggleSpeak(spokenText, lang)}
+        onToggleSpeak={() => speak(audioText, audioLang)}
         onCopy={() => void copy(fullText)}
         onDownload={() => downloadTextFile("stockshield-screen-briefing.txt", fullText)}
       />

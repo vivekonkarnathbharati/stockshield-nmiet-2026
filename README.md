@@ -109,7 +109,7 @@ src/
 ├── lib/
 │   ├── ai/{client.ts,explainer.ts,parser.ts,template.ts}
 │   ├── engine/{abcXyz.ts,continuity.ts,csvImport.ts,frontier.ts,inventoryMath.ts,knapsack.ts,knapsackHelpers.ts,monteCarlo.ts}
-│   ├── export/{cfoBrief.ts,indicNumbers.ts,poMessageDrafts.ts,screenExplain.ts}
+│   ├── export/{cfoBrief.ts,indicNumbers.ts,indicPhonetics.ts,poMessageDrafts.ts,screenExplain.ts}
 │   ├── security/{bodyLimit.ts,rateLimit.ts,simParams.ts,validator.ts,validatorHelpers.ts}
 │   ├── {constants.ts,format.ts,types.ts}
 └── __tests__/*.test.{ts,tsx} (10 files, 39 tests)
