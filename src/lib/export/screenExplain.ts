@@ -1,7 +1,6 @@
 import { buildCustomerRow, CUSTOMER_IDS } from "@/lib/engine/continuity";
 import { computeBudgetFrontier } from "@/lib/engine/frontier";
 import { formatSpokenInr, formatSpokenNumber, replaceAsciiDigitsForSpeech } from "@/lib/export/indicNumbers";
-import { formatPhoneticInr, formatPhoneticNumber, replaceDigitsPhonetic } from "@/lib/export/indicPhonetics";
 import { fmtInr, roundTo } from "@/lib/format";
 import type { AuditEntry, ServiceLevel, SimulationSummary, SkuItem, SupplyShock, VoiceLang } from "@/lib/types";
 
@@ -30,8 +29,21 @@ export interface ScreenExplanation {
   sections: ExplainSection[];
   spokenSummary: string;
   spokenSummaries: Record<VoiceLang, string>;
-  spokenPhonetics: Record<VoiceLang, string>;
 }
+
+const PRESET_LABELS_HI: Record<string, string> = {
+  "Chakan Foundry Delay": "चाकण फाउंड्री देरी",
+  "Festive OEM Surge": "त्योहारी ओईएम मांग उछाल",
+  "Port Customs Hold": "पोर्ट कस्टम्स रोक",
+  "Working Capital Crunch": "कार्यशील पूंजी संकट",
+};
+
+const PRESET_LABELS_MR: Record<string, string> = {
+  "Chakan Foundry Delay": "चाकण फाउंड्री विलंब",
+  "Festive OEM Surge": "सणासुदीची ओईएम मागणी वाढ",
+  "Port Customs Hold": "पोर्ट कस्टम्स अडथळा",
+  "Working Capital Crunch": "खेळत्या भांडवलाची कमतरता",
+};
 
 const TAB_DESCRIPTIONS: Record<ExplainWorkspaceTab, string> = {
   simulator: "Disruption & Order Plan (Fan Chart, Guardrail Audit, Continuity, Frontier, and PO Plan)",
@@ -135,7 +147,8 @@ function buildCustomerAndPoSections(input: ExplainScreenInput): ExplainSection[]
 
 function buildIndicNarration(input: ExplainScreenInput, lang: "hi-IN" | "mr-IN"): string {
   const { simulation, presetLabel, shocks, budgetInr } = input;
-  const label = replaceAsciiDigitsForSpeech(presetLabel, lang);
+  const localizedMap = lang === "hi-IN" ? PRESET_LABELS_HI : PRESET_LABELS_MR;
+  const label = localizedMap[presetLabel] ?? replaceAsciiDigitsForSpeech(presetLabel, lang);
   const shockCount = formatSpokenNumber(shocks.length, lang);
   const runs = formatSpokenNumber(simulation.simulationIterations, lang);
   const days = formatSpokenNumber(30, lang);
@@ -159,36 +172,7 @@ function buildIndicNarration(input: ExplainScreenInput, lang: "hi-IN" | "mr-IN")
   return `आपण सध्या ${label} परिस्थिती पाहत आहात, ज्यामध्ये ${shockCount} प्रमाणित सप्लाय शॉक्स सक्रिय आहेत. ${runs} मॉन्टे कार्लो सिम्युलेशनमध्ये ${days} दिवसांचा स्टॉकआउट धोका ${before} टक्क्यांवरून ${after} टक्क्यांपर्यंत खाली येतो. ${budget} बजेटमधून ${used} वापरून अंदाजे ${avoided} इतका संभाव्य तोटा वाचवता येतो. ${poPart}`;
 }
 
-function buildPhoneticNarration(input: ExplainScreenInput, lang: "hi-IN" | "mr-IN"): string {
-  const { simulation, presetLabel, shocks, budgetInr } = input;
-  const label = replaceDigitsPhonetic(presetLabel, lang);
-  const shockCount = formatPhoneticNumber(shocks.length, lang);
-  const runs = formatPhoneticNumber(simulation.simulationIterations, lang);
-  const days = formatPhoneticNumber(30, lang);
-  const before = formatPhoneticNumber(simulation.weightedRiskBeforePct, lang);
-  const after = formatPhoneticNumber(simulation.weightedRiskAfterPct, lang);
-  const used = formatPhoneticInr(simulation.capitalUsedInr, lang);
-  const budget = formatPhoneticInr(budgetInr, lang);
-  const avoided = formatPhoneticInr(simulation.expectedLossAvoidedInr, lang);
-  const topPo = simulation.recommendations[0];
-
-  if (lang === "hi-IN") {
-    const poPart = topPo
-      ? `Sabse zaroori purchase order ${replaceDigitsPhonetic(topPo.skuName, lang)} ka hai, jiski laagat ${formatPhoneticInr(topPo.totalCostInr, lang)} hai aur yeh stockout risk ko ${formatPhoneticNumber(Math.round(topPo.stockoutProbBefore * 100), lang)} pratishat se ghatakar ${formatPhoneticNumber(Math.round(topPo.stockoutProbAfter * 100), lang)} pratishat kar deta hai.`
-      : "Abhi kisi emergency purchase order ki zaroorat nahi hai.";
-    return `Aap abhi ${label} scenario dekh rahe hain, jisme ${shockCount} supply shocks active hain. ${runs} Monte Carlo runs mein ${days} dinon ka stockout risk ${before} pratishat se ghatkar ${after} pratishat ho jaata hai. ${budget} ke budget mein se ${used} kharch karke lagbhag ${avoided} ka nuksaan bachta hai. ${poPart}`;
-  }
-
-  const poPart = topPo
-    ? `Sarvaat mahattvachi purchase order ${replaceDigitsPhonetic(topPo.skuName, lang)} saathi ${formatPhoneticInr(topPo.totalCostInr, lang)} itki aahe, jyamule stockout dhoka ${formatPhoneticNumber(Math.round(topPo.stockoutProbBefore * 100), lang)} takkyavarun ${formatPhoneticNumber(Math.round(topPo.stockoutProbAfter * 100), lang)} takkyaparyant kami hoto.`
-    : "Sadhya konatyahi emergency purchase orderchi garaj naahi.";
-  return `Aapan sadhya ${label} scenario pahat aahat, jyamadhye ${shockCount} supply shocks active aahet. ${runs} Monte Carlo runs madhye ${days} divsaancha stockout dhoka ${before} takkyavarun ${after} takkyaparyant khaali yeto. ${budget} budget madhun ${used} vaaprun andaaje ${avoided} itka sambhavya tota vaachavta yeto. ${poPart}`;
-}
-
-function buildSpokenSummaries(input: ExplainScreenInput): {
-  spokenSummaries: Record<VoiceLang, string>;
-  spokenPhonetics: Record<VoiceLang, string>;
-} {
+function buildSpokenSummaries(input: ExplainScreenInput): Record<VoiceLang, string> {
   const { simulation, presetLabel, shocks, budgetInr } = input;
   const topPo = simulation.recommendations[0];
   const enPo = topPo
@@ -196,10 +180,7 @@ function buildSpokenSummaries(input: ExplainScreenInput): {
     : "No emergency purchase orders are needed right now.";
   const enText = `You are viewing ${presetLabel} with ${shocks.length} validated disruption shock${shocks.length === 1 ? "" : "s"}. Across ${simulation.simulationIterations} Monte Carlo runs, weighted 30-day stockout risk moves from ${simulation.weightedRiskBeforePct} percent to ${simulation.weightedRiskAfterPct} percent. Deploying ${fmtInr(simulation.capitalUsedInr)} of your ${fmtInr(budgetInr)} budget avoids ${fmtInr(simulation.expectedLossAvoidedInr)} in modeled line-stop exposure. ${enPo}`;
 
-  return {
-    spokenSummaries: { "en-IN": enText, "hi-IN": buildIndicNarration(input, "hi-IN"), "mr-IN": buildIndicNarration(input, "mr-IN") },
-    spokenPhonetics: { "en-IN": enText, "hi-IN": buildPhoneticNarration(input, "hi-IN"), "mr-IN": buildPhoneticNarration(input, "mr-IN") },
-  };
+  return { "en-IN": enText, "hi-IN": buildIndicNarration(input, "hi-IN"), "mr-IN": buildIndicNarration(input, "mr-IN") };
 }
 
 /** Builds a detailed, deterministic explanation of everything currently visible in StockShield. */
@@ -214,6 +195,6 @@ export function buildScreenExplanation(input: ExplainScreenInput): ScreenExplana
     ...buildCustomerAndPoSections(input),
   ];
 
-  const { spokenSummaries, spokenPhonetics } = buildSpokenSummaries(input);
-  return { headline, sections, spokenSummary: spokenSummaries["en-IN"], spokenSummaries, spokenPhonetics };
+  const spokenSummaries = buildSpokenSummaries(input);
+  return { headline, sections, spokenSummary: spokenSummaries["en-IN"], spokenSummaries };
 }
