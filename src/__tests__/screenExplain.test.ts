@@ -37,6 +37,10 @@ describe("buildScreenExplanation", () => {
     expect(res.sections[3].bullets).toHaveLength(3);
     expect(res.spokenSummary).toContain(preset.label);
     expect(res.spokenSummary).toContain(`${sim.simulationIterations} Monte Carlo runs`);
+    expect(res.spokenSummaries["hi-IN"]).toContain(preset.label);
+    expect(res.spokenSummaries["hi-IN"]).toContain("मोंटे कार्लो");
+    expect(res.spokenSummaries["mr-IN"]).toContain(preset.label);
+    expect(res.spokenSummaries["mr-IN"]).toContain("मॉन्टे कार्लो");
   });
 
   it("handles steady-state zero-shock runs cleanly", () => {

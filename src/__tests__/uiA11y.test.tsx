@@ -83,6 +83,12 @@ describe("StockShieldWorkspace UI & Accessibility", () => {
     expect(screen.getByText(/Executive Summary/i)).toBeInTheDocument();
     expect(screen.getByText(/1\. What You Are Viewing/i)).toBeInTheDocument();
 
+    const langSelect = screen.getByLabelText(/Read aloud language/i);
+    fireEvent.change(langSelect, { target: { value: "mr-IN" } });
+    expect(screen.getByText(/मॉन्टे कार्लो/i)).toBeInTheDocument();
+    fireEvent.change(langSelect, { target: { value: "hi-IN" } });
+    expect(screen.getByText(/मोंटे कार्लो/i)).toBeInTheDocument();
+
     fireEvent.keyDown(window, { key: "Escape" });
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
