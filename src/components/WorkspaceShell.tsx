@@ -1,0 +1,111 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { SettingsModal, type ThemeMode } from "@/components/SettingsModal";
+import { ShareModal } from "@/components/ShareModal";
+import type { useStockShield } from "@/hooks/useStockShield";
+
+export type WorkspaceTab = "simulator" | "matrix" | "catalog";
+
+const TABS: Array<{ id: WorkspaceTab; label: string }> = [
+  { id: "simulator", label: "Disruption & Order Plan" },
+  { id: "matrix", label: "Portfolio & ABC-XYZ Matrix" },
+  { id: "catalog", label: "32-SKU Catalog & Exposure" },
+];
+
+export function WorkspaceTabBar({
+  activeTab,
+  onSelect,
+  skuCount,
+}: {
+  activeTab: WorkspaceTab;
+  onSelect: (t: WorkspaceTab) => void;
+  skuCount: number;
+}) {
+  const tabs: Array<{ id: WorkspaceTab; label: string }> = [
+    TABS[0],
+    TABS[1],
+    { id: "catalog", label: `${skuCount}-SKU Catalog & Exposure` },
+  ];
+  return (
+    <div aria-label="Workspace Views" className="flex flex-wrap gap-2 border-b border-slate-200 pb-2" role="tablist">
+      {tabs.map((tab) => (
+        <button
+          key={tab.id}
+          id={`tab-${tab.id}`}
+          type="button"
+          role="tab"
+          aria-selected={activeTab === tab.id}
+          aria-controls={`panel-${tab.id}`}
+          onClick={() => onSelect(tab.id)}
+          className={`min-h-[38px] rounded-lg px-3.5 py-2 text-xs font-semibold transition ${
+            activeTab === tab.id
+              ? "bg-[#4f46e5] text-white"
+              : "border border-slate-300 bg-white text-slate-700 hover:border-[#4f46e5]"
+          }`}
+        >
+          {tab.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function useThemeMode() {
+  const [theme, setTheme] = useState<ThemeMode>("dark");
+  useEffect(() => {
+    const saved = typeof window !== "undefined" ? window.localStorage.getItem("stockshield-theme") : null;
+    const initial: ThemeMode = saved === "light" ? "light" : "dark";
+    if (typeof document !== "undefined") document.documentElement.classList.toggle("theme-dark", initial === "dark");
+    if (initial === "light") queueMicrotask(() => setTheme("light"));
+  }, []);
+  const onThemeChange = (next: ThemeMode) => {
+    setTheme(next);
+    if (typeof window !== "undefined") window.localStorage.setItem("stockshield-theme", next);
+    if (typeof document !== "undefined") document.documentElement.classList.toggle("theme-dark", next === "dark");
+  };
+  return { theme, onThemeChange };
+}
+
+export function useResponsiveSidebar() {
+  const [sidebarOpen, setSidebarOpen] = useState(true);
+  useEffect(() => {
+    if (typeof window !== "undefined" && window.innerWidth < 1024) {
+      queueMicrotask(() => setSidebarOpen(false));
+    }
+  }, []);
+  return [sidebarOpen, setSidebarOpen] as const;
+}
+
+export function WorkspaceModals(props: {
+  s: ReturnType<typeof useStockShield>;
+  settingsOpen: boolean;
+  onCloseSettings: () => void;
+  shareOpen: boolean;
+  onCloseShare: () => void;
+  theme: ThemeMode;
+  onThemeChange: (t: ThemeMode) => void;
+  activePresetLabel: string;
+}) {
+  const { s } = props;
+  return (
+    <>
+      <SettingsModal
+        open={props.settingsOpen}
+        onClose={props.onCloseSettings}
+        theme={props.theme}
+        onThemeChange={props.onThemeChange}
+        simIterations={s.simIterations}
+        onSimIterationsChange={s.setSimIterations}
+        expeditedEtaDays={s.expeditedEtaDays}
+        onExpeditedEtaChange={s.setExpeditedEtaDays}
+        expeditedPremiumPct={s.expeditedPremiumPct}
+        onExpeditedPremiumChange={s.setExpeditedPremiumPct}
+        voiceLang={s.voiceLang}
+        onVoiceLangChange={s.setVoiceLang}
+        onResetAll={s.resetAll}
+      />
+      <ShareModal open={props.shareOpen} onClose={props.onCloseShare} scenarioLabel={props.activePresetLabel} />
+    </>
+  );
+}
