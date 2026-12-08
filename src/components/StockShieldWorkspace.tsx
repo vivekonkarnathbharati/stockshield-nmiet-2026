@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { AuditPanel } from "@/components/AuditPanel";
+import { ContinuityTimeline } from "@/components/ContinuityTimeline";
 import { DisruptionPanel } from "@/components/DisruptionPanel";
 import { FanChart } from "@/components/FanChart";
 import { HeaderBar } from "@/components/HeaderBar";
@@ -51,6 +52,7 @@ function SimulatorTabView({ s }: { s: ReturnType<typeof useStockShield> }) {
           topRecommendation={s.simulation.recommendations[0]}
         />
       </div>
+      <ContinuityTimeline skus={s.activeSkus} simulation={s.simulation} />
       <PoTable
         skus={s.activeSkus} recommendations={s.simulation.recommendations} skuResults={s.simulation.skuResults}
         abcXyzMap={s.simulation.abcXyzMap} budgetInr={s.simulation.budgetInr}

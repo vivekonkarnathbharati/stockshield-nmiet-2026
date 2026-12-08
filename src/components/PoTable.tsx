@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { AlertTriangle, X, Zap } from "lucide-react";
+import { AlertTriangle, MessageSquareText, X, Zap } from "lucide-react";
+import { PoMessageModal } from "@/components/PoMessageModal";
 import type { AbcXyzClass, PoRecommendation, SkuItem, SkuSimulation } from "@/lib/types";
 
 interface PoTableProps {
@@ -17,7 +18,9 @@ interface PoTableProps {
   onSelectSku: (skuId: string) => void;
 }
 
-function PoRow({ rank, rec, cls, isSelected, onSelectSku }: { rank: number; rec: PoRecommendation; cls: string; isSelected: boolean; onSelectSku: (skuId: string) => void }) {
+function PoRow({ rank, rec, cls, isSelected, onSelectSku, onDraftMessage }: {
+  rank: number; rec: PoRecommendation; cls: string; isSelected: boolean; onSelectSku: (skuId: string) => void; onDraftMessage: (rec: PoRecommendation) => void;
+}) {
   return (
     <tr className={`border-b border-slate-100 transition hover:bg-indigo-50/50 ${isSelected ? "bg-indigo-50" : ""}`}>
       <td className="py-2 pr-2 font-bold text-slate-500">#{rank}</td>
@@ -50,6 +53,17 @@ function PoRow({ rank, rec, cls, isSelected, onSelectSku }: { rank: number; rec:
       </td>
       <td className="py-2 pr-3 font-semibold text-emerald-700">₹{rec.expectedLossAvoidedInr.toLocaleString("en-IN")}</td>
       <td className="py-2 font-bold text-[#4f46e5]">₹{rec.benefitPerRupee.toFixed(1)}</td>
+      <td className="py-2 pl-2">
+        <button
+          type="button"
+          onClick={() => onDraftMessage(rec)}
+          aria-label={`Draft supplier message for ${rec.skuName}`}
+          className="inline-flex items-center gap-1 whitespace-nowrap rounded-md border border-slate-300 bg-white px-2 py-1 text-[11px] font-semibold text-slate-700 hover:border-[#4f46e5] hover:bg-slate-50"
+        >
+          <MessageSquareText className="h-3 w-3" aria-hidden="true" />
+          Draft Message
+        </button>
+      </td>
     </tr>
   );
 }
@@ -122,6 +136,7 @@ function ResidualRiskBox({ skus, recommendations, skuResults, allowExpedited, on
 }
 
 export function PoTable({ skus, recommendations, skuResults, abcXyzMap, budgetInr, capitalUsedInr, selectedSkuId, allowExpedited, onEnableExpedited, onSelectSku }: PoTableProps) {
+  const [draftRec, setDraftRec] = useState<PoRecommendation | null>(null);
   const remaining = Math.max(0, budgetInr - capitalUsedInr);
   const pctUsed = budgetInr > 0 ? Math.min(100, Math.round((capitalUsedInr / budgetInr) * 100)) : 0;
 
@@ -154,18 +169,19 @@ export function PoTable({ skus, recommendations, skuResults, abcXyzMap, budgetIn
               <tr>
                 <th className="py-2 pr-2">Rank</th><th className="py-2 pr-3">SKU & Component</th><th className="py-2 pr-3">Class</th>
                 <th className="py-2 pr-3">Supplier (ETA)</th><th className="py-2 pr-3">Order Qty</th><th className="py-2 pr-3">PO Cost</th>
-                <th className="py-2 pr-3">Stockout Risk</th><th className="py-2 pr-3">Proxy Loss Avoided</th><th className="py-2">ROI / ₹1</th>
+                <th className="py-2 pr-3">Stockout Risk</th><th className="py-2 pr-3">Proxy Loss Avoided</th><th className="py-2">ROI / ₹1</th><th className="py-2 pl-2">Action</th>
               </tr>
             </thead>
             <tbody>
               {recommendations.map((rec, idx) => (
-                <PoRow key={rec.skuId} rank={idx + 1} rec={rec} cls={abcXyzMap[rec.skuId]?.combined ?? "—"} isSelected={selectedSkuId === rec.skuId} onSelectSku={onSelectSku} />
+                <PoRow key={rec.skuId} rank={idx + 1} rec={rec} cls={abcXyzMap[rec.skuId]?.combined ?? "—"} isSelected={selectedSkuId === rec.skuId} onSelectSku={onSelectSku} onDraftMessage={setDraftRec} />
               ))}
             </tbody>
           </table>
         </div>
       )}
       <ResidualRiskBox skus={skus} recommendations={recommendations} skuResults={skuResults} allowExpedited={allowExpedited} onEnableExpedited={onEnableExpedited} />
+      <PoMessageModal open={draftRec !== null} rec={draftRec} onClose={() => setDraftRec(null)} />
     </section>
   );
 }
