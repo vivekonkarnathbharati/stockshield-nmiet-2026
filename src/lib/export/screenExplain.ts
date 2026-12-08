@@ -1,3 +1,4 @@
+import { HORIZON_DAYS } from "@/lib/constants";
 import { buildCustomerRow, CUSTOMER_IDS } from "@/lib/engine/continuity";
 import { computeBudgetFrontier } from "@/lib/engine/frontier";
 import { formatSpokenInr, formatSpokenNumber, replaceAsciiDigitsForSpeech } from "@/lib/export/indicNumbers";
@@ -151,7 +152,7 @@ function buildIndicNarration(input: ExplainScreenInput, lang: "hi-IN" | "mr-IN")
   const label = localizedMap[presetLabel] ?? replaceAsciiDigitsForSpeech(presetLabel, lang);
   const shockCount = formatSpokenNumber(shocks.length, lang);
   const runs = formatSpokenNumber(simulation.simulationIterations, lang);
-  const days = formatSpokenNumber(30, lang);
+  const days = formatSpokenNumber(HORIZON_DAYS, lang);
   const before = formatSpokenNumber(simulation.weightedRiskBeforePct, lang);
   const after = formatSpokenNumber(simulation.weightedRiskAfterPct, lang);
   const used = formatSpokenInr(simulation.capitalUsedInr, lang);

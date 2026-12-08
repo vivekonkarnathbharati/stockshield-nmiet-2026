@@ -213,7 +213,7 @@ export function ExplainScreenModal({ open, onClose, context }: ExplainScreenModa
       <ExplainActionBar
         lang={lang} onLangChange={handleLangChange} speaking={speaking} loadingAudio={loadingAudio} copied={copied}
         onToggleSpeak={() => void toggleSpeak(spokenText, lang)} onCopy={() => void copy(fullText)}
-        onDownload={() => downloadTextFile("stockshield-screen-briefing.txt", fullText)}
+        onDownload={() => downloadTextFile("stockshield-screen-briefing.txt", fullText, "text/plain;charset=utf-8;")}
       />
     </ModalDialog>
   );

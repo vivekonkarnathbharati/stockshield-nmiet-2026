@@ -65,21 +65,28 @@ export async function synthesizeSpeechWav(text: string, timeoutMs = 15_000): Pro
 
   const model = process.env.GEMINI_TTS_MODEL?.trim() || "gemini-3.8-flash-lite-tts";
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  let timer: ReturnType<typeof setTimeout> | undefined;
 
   try {
+    const timeoutPromise = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => {
+        controller.abort();
+        reject(new Error("TTS request timed out"));
+      }, timeoutMs);
+    });
+
     const response = await Promise.race([
       client.models.generateContent({
         model,
         contents: text,
         config: { abortSignal: controller.signal, responseModalities: ["AUDIO"] },
       }),
-      new Promise<never>((_, reject) => setTimeout(() => reject(new Error("TTS request timed out")), timeoutMs)),
+      timeoutPromise,
     ]);
     return decodeWavPart(response.candidates?.[0]?.content?.parts?.[0]?.inlineData);
   } catch (err) {
     return classifyTtsError(err);
   } finally {
-    clearTimeout(timer);
+    if (timer) clearTimeout(timer);
   }
 }

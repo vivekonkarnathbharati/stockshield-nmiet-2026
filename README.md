@@ -78,6 +78,7 @@ src/
 ├── app/
 │   ├── api/{health,simulate,analyze,tts}/route.ts
 │   ├── globals.css
+│   ├── icon.svg
 │   ├── layout.tsx
 │   └── page.tsx
 ├── components/
