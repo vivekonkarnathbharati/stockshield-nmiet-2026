@@ -1,7 +1,7 @@
 "use client";
 
 import { memo } from "react";
-import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
+import { PanelLeftClose, PanelLeftOpen, Sparkles } from "lucide-react";
 import { StockShieldLogo } from "@/components/StockShieldLogo";
 
 interface HeaderBarProps {
@@ -10,6 +10,7 @@ interface HeaderBarProps {
   recalculating: boolean;
   simIterations: number;
   activePresetLabel: string;
+  onExplainScreen?: () => void;
 }
 
 export const HeaderBar = memo(function HeaderBar({
@@ -18,6 +19,7 @@ export const HeaderBar = memo(function HeaderBar({
   recalculating,
   simIterations,
   activePresetLabel,
+  onExplainScreen,
 }: HeaderBarProps) {
   return (
     <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur-xs">
@@ -47,6 +49,16 @@ export const HeaderBar = memo(function HeaderBar({
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2 text-xs">
+          {onExplainScreen && (
+            <button
+              type="button"
+              onClick={onExplainScreen}
+              className="inline-flex h-8 items-center gap-1.5 rounded-full border border-indigo-200 bg-indigo-50 px-3 font-semibold text-[#4f46e5] transition hover:bg-slate-50"
+            >
+              <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Explain Screen</span>
+            </button>
+          )}
           <span className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1 font-semibold text-slate-700">
             {activePresetLabel}
           </span>

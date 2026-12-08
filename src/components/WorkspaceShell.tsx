@@ -7,6 +7,7 @@ import type { ThemeMode } from "@/lib/types";
 
 const SettingsModal = dynamic(() => import("@/components/SettingsModal").then((m) => m.SettingsModal));
 const ShareModal = dynamic(() => import("@/components/ShareModal").then((m) => m.ShareModal));
+const ExplainScreenModal = dynamic(() => import("@/components/ExplainScreenModal").then((m) => m.ExplainScreenModal));
 
 export type WorkspaceTab = "simulator" | "matrix" | "catalog";
 
@@ -80,6 +81,9 @@ export function WorkspaceModals(props: {
   onCloseSettings: () => void;
   shareOpen: boolean;
   onCloseShare: () => void;
+  explainOpen: boolean;
+  onCloseExplain: () => void;
+  activeTab: WorkspaceTab;
   theme: ThemeMode;
   onThemeChange: (t: ThemeMode) => void;
   activePresetLabel: string;
@@ -106,6 +110,24 @@ export function WorkspaceModals(props: {
       )}
       {props.shareOpen && (
         <ShareModal open onClose={props.onCloseShare} scenarioLabel={props.activePresetLabel} />
+      )}
+      {props.explainOpen && (
+        <ExplainScreenModal
+          open
+          onClose={props.onCloseExplain}
+          context={{
+            presetLabel: props.activePresetLabel,
+            activeTab: props.activeTab,
+            selectedSkuId: s.selectedSkuId,
+            serviceLevel: s.serviceLevel,
+            budgetInr: s.budgetInr,
+            shocks: s.shocks,
+            skus: s.activeSkus,
+            simulation: s.simulation,
+            source: s.source,
+            auditLog: s.auditLog,
+          }}
+        />
       )}
     </>
   );

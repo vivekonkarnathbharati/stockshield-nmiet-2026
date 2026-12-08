@@ -1,0 +1,157 @@
+import { buildCustomerRow, CUSTOMER_IDS } from "@/lib/engine/continuity";
+import { computeBudgetFrontier } from "@/lib/engine/frontier";
+import { fmtInr, roundTo } from "@/lib/format";
+import type { AuditEntry, ServiceLevel, SimulationSummary, SkuItem, SupplyShock } from "@/lib/types";
+
+export type ExplainWorkspaceTab = "simulator" | "matrix" | "catalog";
+
+export interface ExplainScreenInput {
+  presetLabel: string;
+  activeTab: ExplainWorkspaceTab;
+  selectedSkuId: string;
+  serviceLevel: ServiceLevel;
+  budgetInr: number;
+  shocks: readonly SupplyShock[];
+  skus: readonly SkuItem[];
+  simulation: SimulationSummary;
+  source: "gemini" | "fallback" | "preset";
+  auditLog: readonly AuditEntry[];
+}
+
+export interface ExplainSection {
+  title: string;
+  bullets: string[];
+}
+
+export interface ScreenExplanation {
+  headline: string;
+  sections: ExplainSection[];
+  spokenSummary: string;
+}
+
+const TAB_DESCRIPTIONS: Record<ExplainWorkspaceTab, string> = {
+  simulator: "Disruption & Order Plan (Fan Chart, Guardrail Audit, Continuity, Frontier, and PO Plan)",
+  matrix: "Portfolio & ABC-XYZ Matrix (3x3 value-vs-volatility segmentation across active SKUs)",
+  catalog: "SKU Catalog & Exposure (full part table, CSV import, and line-stop cost exposure)",
+};
+
+function buildTabAndSkuSection(input: ExplainScreenInput): ExplainSection {
+  const { activeTab, skus, selectedSkuId, simulation } = input;
+  const sku = skus.find((s) => s.id === selectedSkuId) ?? skus[0];
+  const sim = sku ? simulation.skuResults[sku.id] : undefined;
+  const metrics = sku ? simulation.metricsMap[sku.id] : undefined;
+  const cls = sku ? simulation.abcXyzMap[sku.id]?.combined : undefined;
+
+  const bullets = [`Current View: ${TAB_DESCRIPTIONS[activeTab]}`];
+  if (sku && sim && metrics) {
+    const beforePct = Math.round(sim.stockoutProbBefore * 100);
+    const afterPct = Math.round(sim.stockoutProbAfter * 100);
+    bullets.push(
+      `Inspected SKU: ${sku.id} (${sku.name}) · Class ${cls ?? "N/A"} · On-hand ${sku.currentStock} units (${roundTo(metrics.daysOfCover, 1)}d cover at ${roundTo(metrics.effectiveDailyDemand, 1)}/day).`,
+      `SKU Risk & Policy: 30d stockout probability moves ${beforePct}% -> ${afterPct}% · EOQ ${metrics.eoq}, Safety Stock ${metrics.safetyStock}, ROP ${metrics.reorderPoint} (effective lead time ${metrics.effectiveLeadTimeDays}d).`
+    );
+  }
+  return { title: "1. What You Are Viewing", bullets };
+}
+
+function buildDisruptionSection(input: ExplainScreenInput): ExplainSection {
+  const { presetLabel, shocks, source, auditLog } = input;
+  const accepted = auditLog.filter((e) => e.status === "accepted").length;
+  const clamped = auditLog.filter((e) => e.status === "clamped").length;
+  const rejected = auditLog.filter((e) => e.status === "rejected").length;
+
+  const shockSummary =
+    shocks.length > 0
+      ? shocks.map((s) => `${s.targetId} (+${s.delayDays}d delay, ${roundTo(s.demandMultiplier, 2)}x demand)`).join("; ")
+      : "No active shock applied (running steady-state baseline parameters).";
+
+  const engineLabel =
+    source === "gemini"
+      ? "Gemini LLM + Deterministic Validator"
+      : source === "preset"
+        ? "Pre-validated Judge Mode Preset"
+        : "Deterministic Regex Fallback + Validator";
+
+  return {
+    title: "2. Active Disruption & AI Guardrails",
+    bullets: [
+      `Scenario: ${presetLabel} · Parser engine: ${engineLabel}.`,
+      `Validated Shocks (${shocks.length}): ${shockSummary}`,
+      `Audit Trail: ${accepted} accepted, ${clamped} clamped, ${rejected} rejected checks logged under "AI Proposes, App Decides".`,
+    ],
+  };
+}
+
+function buildImpactSection(input: ExplainScreenInput): ExplainSection {
+  const { simulation, budgetInr, serviceLevel, skus } = input;
+  const frontier = computeBudgetFrontier(simulation, skus);
+  const roi = simulation.capitalUsedInr > 0
+    ? roundTo(simulation.expectedLossAvoidedInr / simulation.capitalUsedInr, 1)
+    : 0;
+
+  const bullets = [
+    `Portfolio Stockout Risk: ${simulation.weightedRiskBeforePct}% -> ${simulation.weightedRiskAfterPct}% across ${simulation.atRiskSkuCount} disrupted SKU(s) (${simulation.simulationIterations} seeded CRN runs, ${serviceLevel}% service target).`,
+    `Financial Impact: ${fmtInr(simulation.expectedLossAvoidedInr)} modeled 30d line-stop exposure avoided (${fmtInr(simulation.expectedLossBeforeInr)} -> ${fmtInr(simulation.expectedLossAfterInr)}).`,
+    `Capital Allocation: Deploying ${fmtInr(simulation.capitalUsedInr)} of ${fmtInr(budgetInr)} budget (${roi}x avoided-proxy return; ${simulation.skusProtectedCount} SKUs funded).`,
+  ];
+
+  if (frontier.steps.length > 0) {
+    const gap = budgetInr - frontier.sweetSpotBudgetInr;
+    const position = Math.abs(gap) <= 25_000
+      ? "currently near the Pareto Sweet Spot"
+      : gap < 0
+        ? `${fmtInr(Math.abs(gap))} below the Pareto Sweet Spot (${fmtInr(frontier.sweetSpotBudgetInr)})`
+        : `${fmtInr(gap)} above the Pareto Sweet Spot (${fmtInr(frontier.sweetSpotBudgetInr)})`;
+    bullets.push(`Efficiency Frontier: Your budget is ${position}; ${frontier.unfundedAtRiskCount} unfunded SKU(s) remain above 20% stockout risk.`);
+  }
+  return { title: "3. Risk Reduction & Budget Efficiency", bullets };
+}
+
+function buildCustomerAndPoSections(input: ExplainScreenInput): ExplainSection[] {
+  const { skus, simulation } = input;
+  const customerBullets = CUSTOMER_IDS.map((id) => {
+    const row = buildCustomerRow(id, skus, simulation);
+    return `${row.status}: ${row.callout}`;
+  });
+
+  const poBullets =
+    simulation.recommendations.length > 0
+      ? simulation.recommendations.slice(0, 3).map((rec, idx) => {
+          const before = Math.round(rec.stockoutProbBefore * 100);
+          const after = Math.round(rec.stockoutProbAfter * 100);
+          return `#${idx + 1} ${rec.skuId} (${rec.skuName}) — Order ${rec.orderQty.toLocaleString("en-IN")} units for ${fmtInr(rec.totalCostInr)}, ETA ${rec.etaDays}d (${rec.isExpedited ? "Expedited" : "Standard"}), risk ${before}% -> ${after}%, saves ${fmtInr(rec.expectedLossAvoidedInr)}.`;
+        })
+      : ["No emergency Purchase Orders required within current horizon and budget constraints."];
+
+  return [
+    { title: "4. Customer Line Continuity (30-Day Horizon)", bullets: customerBullets },
+    { title: "5. Top Recommended Purchase Orders", bullets: poBullets },
+  ];
+}
+
+/** Builds a detailed, deterministic explanation of everything currently visible in StockShield. */
+export function buildScreenExplanation(input: ExplainScreenInput): ScreenExplanation {
+  const { simulation, presetLabel, shocks } = input;
+  const headline = `${presetLabel}: Weighted 30-day stockout risk drops ${simulation.weightedRiskBeforePct}% -> ${simulation.weightedRiskAfterPct}%, avoiding ${fmtInr(simulation.expectedLossAvoidedInr)} with ${fmtInr(simulation.capitalUsedInr)} across ${simulation.recommendations.length} PO(s).`;
+
+  const sections = [
+    buildTabAndSkuSection(input),
+    buildDisruptionSection(input),
+    buildImpactSection(input),
+    ...buildCustomerAndPoSections(input),
+  ];
+
+  const topPo = simulation.recommendations[0];
+  const poSentence = topPo
+    ? `Top priority purchase order is ${topPo.skuName} for ${fmtInr(topPo.totalCostInr)}, cutting its stockout risk from ${Math.round(topPo.stockoutProbBefore * 100)} percent to ${Math.round(topPo.stockoutProbAfter * 100)} percent.`
+    : "No emergency purchase orders are needed right now.";
+
+  const spokenSummary = [
+    `You are viewing ${presetLabel} with ${shocks.length} validated disruption shock${shocks.length === 1 ? "" : "s"}.`,
+    `Across ${simulation.simulationIterations} Monte Carlo runs, weighted 30-day stockout risk moves from ${simulation.weightedRiskBeforePct} percent to ${simulation.weightedRiskAfterPct} percent.`,
+    `Deploying ${fmtInr(simulation.capitalUsedInr)} of your ${fmtInr(input.budgetInr)} budget avoids ${fmtInr(simulation.expectedLossAvoidedInr)} in modeled line-stop exposure.`,
+    poSentence,
+  ].join(" ");
+
+  return { headline, sections, spokenSummary };
+}

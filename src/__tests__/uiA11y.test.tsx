@@ -73,4 +73,17 @@ describe("StockShieldWorkspace UI & Accessibility", () => {
     fireEvent.click(inspectButtons[0]);
     expect(screen.getByLabelText(/30-Day Monte Carlo Inventory Fan Chart/i)).toBeInTheDocument();
   });
+
+  it("opens and closes the Live Screen Briefing modal from the header", async () => {
+    render(<StockShieldWorkspace initialSimulation={INITIAL_SIM} />);
+
+    fireEvent.click(screen.getByRole("button", { name: /Explain Screen/i }));
+    const dialog = await screen.findByRole("dialog", { name: /Live Screen Briefing & Walkthrough/i });
+    expect(dialog).toBeInTheDocument();
+    expect(screen.getByText(/Executive Summary/i)).toBeInTheDocument();
+    expect(screen.getByText(/1\. What You Are Viewing/i)).toBeInTheDocument();
+
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
 });

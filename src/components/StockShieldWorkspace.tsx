@@ -75,10 +75,47 @@ function SimulatorTabView({ s }: { s: ReturnType<typeof useStockShield> }) {
   );
 }
 
+function WorkspaceMain({
+  s,
+  activeTab,
+  onSelectTab,
+  onInspectSku,
+}: {
+  s: ReturnType<typeof useStockShield>;
+  activeTab: WorkspaceTab;
+  onSelectTab: (tab: WorkspaceTab) => void;
+  onInspectSku: (skuId: string) => void;
+}) {
+  return (
+    <main id="main-content" className="flex min-w-0 flex-1 flex-col gap-5 p-4 sm:p-6">
+      <div className="sr-only" aria-live="polite">
+        {s.recalculating ? "Recalculating simulation..." : `Simulation ready: weighted risk ${s.simulation.weightedRiskAfterPct}%`}
+      </div>
+      {s.simError && (
+        <p role="alert" className="rounded-lg border border-rose-300 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-800">
+          {s.simError} (showing previous result)
+        </p>
+      )}
+      <ImpactStrip simulation={s.simulation} />
+      <WorkspaceTabBar activeTab={activeTab} onSelect={onSelectTab} skuCount={s.activeSkus.length} />
+      <div id={`panel-${activeTab}`} role="tabpanel" aria-labelledby={`tab-${activeTab}`}>
+        {activeTab === "simulator" && <SimulatorTabView s={s} />}
+        {activeTab === "matrix" && <PortfolioMatrixTab skus={s.activeSkus} simulation={s.simulation} onInspectSku={onInspectSku} />}
+        {activeTab === "catalog" && (
+          <SkuCatalogTab
+            skus={s.activeSkus} isCustomCatalog={s.isCustomCatalog} csvError={s.csvError} csvSummary={s.csvSummary}
+            onImportCsvText={s.importCsvText} onResetCatalog={s.resetCatalog} simulation={s.simulation} onInspectSku={onInspectSku}
+          />
+        )}
+      </div>
+    </main>
+  );
+}
+
 export function StockShieldWorkspace({ initialSimulation }: { initialSimulation: SimulationSummary }) {
   const s = useStockShield(initialSimulation);
   const [activeTab, setActiveTab] = useState<WorkspaceTab>("simulator");
-  const [activeModal, setActiveModal] = useState<"none" | "settings" | "share">("none");
+  const [activeModal, setActiveModal] = useState<"none" | "settings" | "share" | "explain">("none");
   const [sidebarOpen, setSidebarOpen] = useResponsiveSidebar();
   const { theme, onThemeChange } = useThemeMode();
   const activePresetLabel = PRESET_SCENARIOS.find((p) => p.id === s.activePresetId)?.label ?? "Custom Disruption";
@@ -88,44 +125,30 @@ export function StockShieldWorkspace({ initialSimulation }: { initialSimulation:
   const toggleSidebar = useCallback(() => setSidebarOpen((p) => !p), [setSidebarOpen]);
   const openSettings = useCallback(() => setActiveModal("settings"), []);
   const openShare = useCallback(() => setActiveModal("share"), []);
+  const openExplain = useCallback(() => setActiveModal("explain"), []);
   const closeModal = useCallback(() => setActiveModal("none"), []);
 
   return (
     <div className="flex min-h-screen w-full flex-col bg-slate-50 text-slate-900">
-      <HeaderBar sidebarOpen={sidebarOpen} onToggleSidebar={toggleSidebar} recalculating={s.recalculating} simIterations={s.simIterations} activePresetLabel={activePresetLabel} />
+      <HeaderBar
+        sidebarOpen={sidebarOpen} onToggleSidebar={toggleSidebar} recalculating={s.recalculating}
+        simIterations={s.simIterations} activePresetLabel={activePresetLabel} onExplainScreen={openExplain}
+      />
       <div className="flex w-full flex-1 flex-col lg:flex-row">
         <Sidebar
           open={sidebarOpen} activePresetId={s.activePresetId} onSelectPreset={s.selectPreset}
-          budgetInr={s.budgetInr} onBudgetChange={s.setBudgetInr}
-          serviceLevel={s.serviceLevel} onServiceLevelChange={s.setServiceLevel}
-          allowExpedited={s.allowExpedited} onToggleExpedited={s.toggleExpedited}
-          expeditedEtaDays={s.expeditedEtaDays} expeditedPremiumPct={s.expeditedPremiumPct}
-          onExportCsv={s.exportCsv} hasRecommendations={s.simulation.recommendations.length > 0}
+          budgetInr={s.budgetInr} onBudgetChange={s.setBudgetInr} serviceLevel={s.serviceLevel} onServiceLevelChange={s.setServiceLevel}
+          allowExpedited={s.allowExpedited} onToggleExpedited={s.toggleExpedited} expeditedEtaDays={s.expeditedEtaDays}
+          expeditedPremiumPct={s.expeditedPremiumPct} onExportCsv={s.exportCsv} hasRecommendations={s.simulation.recommendations.length > 0}
           onOpenSettings={openSettings} onOpenShare={openShare} onResetAll={s.resetAll}
         />
-        <main id="main-content" className="flex min-w-0 flex-1 flex-col gap-5 p-4 sm:p-6">
-          <div className="sr-only" aria-live="polite">
-            {s.recalculating ? "Recalculating simulation..." : `Simulation ready: weighted risk ${s.simulation.weightedRiskAfterPct}%`}
-          </div>
-          {s.simError && <p role="alert" className="rounded-lg border border-rose-300 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-800">{s.simError} (showing previous result)</p>}
-          <ImpactStrip simulation={s.simulation} />
-          <WorkspaceTabBar activeTab={activeTab} onSelect={setActiveTab} skuCount={s.activeSkus.length} />
-          <div id={`panel-${activeTab}`} role="tabpanel" aria-labelledby={`tab-${activeTab}`}>
-            {activeTab === "simulator" && <SimulatorTabView s={s} />}
-            {activeTab === "matrix" && <PortfolioMatrixTab skus={s.activeSkus} simulation={s.simulation} onInspectSku={handleInspectSku} />}
-            {activeTab === "catalog" && (
-              <SkuCatalogTab
-                skus={s.activeSkus} isCustomCatalog={s.isCustomCatalog} csvError={s.csvError} csvSummary={s.csvSummary}
-                onImportCsvText={s.importCsvText} onResetCatalog={s.resetCatalog} simulation={s.simulation} onInspectSku={handleInspectSku}
-              />
-            )}
-          </div>
-        </main>
+        <WorkspaceMain s={s} activeTab={activeTab} onSelectTab={setActiveTab} onInspectSku={handleInspectSku} />
       </div>
       <WorkspaceModals
         s={s} settingsOpen={activeModal === "settings"} onCloseSettings={closeModal}
         shareOpen={activeModal === "share"} onCloseShare={closeModal}
-        theme={theme} onThemeChange={onThemeChange} activePresetLabel={activePresetLabel}
+        explainOpen={activeModal === "explain"} onCloseExplain={closeModal}
+        activeTab={activeTab} theme={theme} onThemeChange={onThemeChange} activePresetLabel={activePresetLabel}
       />
       <footer className="border-t border-slate-200 bg-white px-4 py-3 text-center text-xs text-slate-500">
         StockShield Demo · Synthetic manufacturing data · Simulation-based estimates · No purchase orders are executed
