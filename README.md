@@ -34,11 +34,11 @@ Using an **"AI Proposes, App Decides"** architecture:
 | Hackathon Requirement | Implemented Behavior | Source File(s) |
 | :--- | :--- | :--- |
 | **Industries Vertical Alignment** | 32-SKU Pune auto-parts MSME catalog with supplier/customer links & line-stop criticality | `src/data/skus.ts`, `src/data/presets.ts` |
-| **Working Functionality & Dynamic Interactions** | 4 Judge Mode presets, sticky collapsible sidebar, live budget slider, service-level & expedited controls, multilingual voice (`en-IN`/`hi-IN`/`mr-IN`), `.txt`/`.eml`/`.md` attach, custom CSV import, Midnight Navy/Light theme, Share modal | `src/components/*`, `src/hooks/useStockShield.ts` |
-| **Intelligent Logical Decision-Making** | ABC-XYZ matrix, EOQ, Safety Stock, ROP, seeded CRN Monte Carlo, greedy PO optimizer | `src/lib/engine/*.ts` |
-| **AI Where It Adds Genuine Value** | Gemini shock extraction + isolated executive trade-off brief with deterministic fallbacks | `src/lib/ai/*.ts`, `src/app/api/analyze/route.ts` |
-| **Security & Responsible Implementation** | Server-only API key, `20 KB` body cap (`413`), IP rate limiter, validator & quote verification | `src/lib/security/*.ts`, `next.config.ts` |
-| **Code Quality & Testing** | ESLint enforced (`complexity <= 15`, `max-lines <= 250`), 30 Vitest/RTL tests across 8 test files + live smoke script | `eslint.config.mjs`, `src/__tests__/*`, `scripts/smoke.ts` |
+| **Working Functionality & Dynamic Interactions** | 4 Judge Mode presets, sticky collapsible sidebar, live budget slider, Efficiency Frontier ("Snap to Sweet Spot"), Customer Continuity Timeline, Supplier Action Copilot (`English`/`Hinglish`/`Marathi`), 1-click CFO Brief, custom CSV import, Midnight Navy/Light theme, Share modal | `src/components/*`, `src/hooks/*` |
+| **Intelligent Logical Decision-Making** | ABC-XYZ matrix, EOQ, Safety Stock, ROP, seeded CRN Monte Carlo, greedy PO optimizer & Pareto frontier | `src/lib/engine/*.ts`, `src/lib/export/*.ts` |
+| **AI Where It Adds Genuine Value** | Gemini shock extraction + isolated executive trade-off brief with `AbortController` timeouts & deterministic fallbacks | `src/lib/ai/*.ts`, `src/app/api/analyze/route.ts` |
+| **Security & Responsible Implementation** | Server-only API key, `20 KB` streaming body cap (`413`), LRU IP rate limiter, validator & quote verification | `src/lib/security/*.ts`, `next.config.ts` |
+| **Code Quality & Testing** | ESLint enforced (`complexity <= 15`, `max-params <= 5`, `max-lines <= 250`, `max-lines-per-function <= 60`), 35 Vitest/RTL tests across 9 test files + live smoke script | `eslint.config.mjs`, `src/__tests__/*`, `scripts/smoke.ts` |
 
 ---
 
@@ -89,9 +89,11 @@ src/
 │   ├── FanChart.tsx
 │   ├── HeaderBar.tsx
 │   ├── ImpactStrip.tsx
+│   ├── ModalDialog.tsx
 │   ├── PoMessageModal.tsx
 │   ├── PoTable.tsx
 │   ├── PortfolioMatrixTab.tsx
+│   ├── ResidualRiskBar.tsx
 │   ├── SettingsModal.tsx
 │   ├── ShareModal.tsx
 │   ├── Sidebar.tsx
@@ -99,15 +101,17 @@ src/
 │   ├── StockShieldLogo.tsx
 │   ├── StockShieldWorkspace.tsx
 │   ├── ThreeStageStrip.tsx
-│   └── VoiceAndFileBar.tsx
+│   ├── VoiceAndFileBar.tsx
+│   └── WorkspaceShell.tsx
 ├── data/{presets.ts,skus.ts}
-├── hooks/useStockShield.ts
+├── hooks/{stockShieldApi.ts,useCopyToClipboard.ts,useStockShield.ts}
 ├── lib/
 │   ├── ai/{client.ts,explainer.ts,parser.ts,template.ts}
-│   ├── engine/{abcXyz.ts,csvImport.ts,inventoryMath.ts,knapsack.ts,monteCarlo.ts}
-│   ├── security/{bodyLimit.ts,rateLimit.ts,simParams.ts,validator.ts}
-│   └── types.ts
-└── __tests__/*.test.{ts,tsx}
+│   ├── engine/{abcXyz.ts,continuity.ts,csvImport.ts,frontier.ts,inventoryMath.ts,knapsack.ts,knapsackHelpers.ts,monteCarlo.ts}
+│   ├── export/{cfoBrief.ts,poMessageDrafts.ts}
+│   ├── security/{bodyLimit.ts,rateLimit.ts,simParams.ts,validator.ts,validatorHelpers.ts}
+│   ├── {constants.ts,format.ts,types.ts}
+└── __tests__/*.test.{ts,tsx} (9 files, 35 tests)
 ```
 
 ---

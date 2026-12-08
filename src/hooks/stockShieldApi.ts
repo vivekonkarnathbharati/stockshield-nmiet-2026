@@ -1,4 +1,5 @@
 import { PRESET_SCENARIOS } from "@/data/presets";
+import { getCatalogSignature } from "@/lib/engine/knapsackHelpers";
 import { downloadTextFile } from "@/lib/format";
 import { validateStructuredShocks } from "@/lib/security/validator";
 import type {
@@ -43,7 +44,7 @@ export function buildSimKey(st: Pick<
 >): string {
   return JSON.stringify([
     st.shocks, st.budgetInr, st.serviceLevel, st.allowExpedited, st.expeditedEtaDays,
-    st.expeditedPremiumPct, st.simIterations, st.isCustomCatalog, st.activeSkus.map((s) => s.id),
+    st.expeditedPremiumPct, st.simIterations, st.isCustomCatalog, getCatalogSignature(st.activeSkus),
   ]);
 }
 
@@ -61,6 +62,16 @@ export function downloadPoCsv(recommendations: PoRecommendation[]): void {
   downloadTextFile("stockshield-po-plan.csv", [header, ...rows].join("\n"));
 }
 
+async function parseJsonSafely<T>(res: Response): Promise<T | null> {
+  const contentType = res.headers.get("content-type") ?? "";
+  if (!contentType.includes("application/json")) return null;
+  try {
+    return (await res.json()) as T;
+  } catch {
+    return null;
+  }
+}
+
 export async function fetchSimulation(st: WorkspaceState, signal: AbortSignal) {
   try {
     const res = await fetch("/api/simulate", {
@@ -72,8 +83,8 @@ export async function fetchSimulation(st: WorkspaceState, signal: AbortSignal) {
         customSkus: st.isCustomCatalog ? st.activeSkus : null,
       }),
     });
-    const data = (await res.json()) as { simulation?: SimulationSummary; explanationBullets?: string[]; error?: string };
-    if (!res.ok || !data.simulation) return { ok: false as const, error: data.error ?? "Simulation request failed." };
+    const data = await parseJsonSafely<{ simulation?: SimulationSummary; explanationBullets?: string[]; error?: string }>(res);
+    if (!res.ok || !data?.simulation) return { ok: false as const, error: data?.error ?? `Simulation failed (${res.status}).` };
     return { ok: true as const, simulation: data.simulation, explanationBullets: data.explanationBullets ?? [] };
   } catch (err) {
     if (err instanceof DOMException && err.name === "AbortError") return { ok: false as const, aborted: true as const, error: "" };
@@ -92,8 +103,8 @@ export async function fetchAnalysis(st: WorkspaceState, trimmed: string) {
         customSkus: st.isCustomCatalog ? st.activeSkus : null,
       }),
     });
-    const data = (await res.json()) as AnalyzeResponse & { error?: string };
-    if (!res.ok) return { ok: false as const, error: data.error ?? "Failed to analyze disruption." };
+    const data = await parseJsonSafely<AnalyzeResponse & { error?: string }>(res);
+    if (!res.ok || !data) return { ok: false as const, error: data?.error ?? `Failed to analyze disruption (${res.status}).` };
     return { ok: true as const, data };
   } catch {
     return { ok: false as const, error: "Network error while contacting /api/analyze." };
@@ -125,7 +136,12 @@ export function readUrlScenario(): Partial<WorkspaceState> | null {
   const found = presetId ? PRESET_SCENARIOS.find((p) => p.id === presetId) : undefined;
   const customShocks = presetId === "custom" ? readCustomShocksParam(params.get("shocks")) : null;
   const patch: Partial<WorkspaceState> = {};
-  if (found) Object.assign(patch, { activePresetId: found.id, shocks: found.shocks, message: found.sampleMessage, auditLog: buildInitialAudit(found) });
+  if (found) {
+    Object.assign(patch, {
+      activePresetId: found.id, budgetInr: found.budgetInr, serviceLevel: found.serviceLevel,
+      shocks: found.shocks, message: found.sampleMessage, auditLog: buildInitialAudit(found),
+    });
+  }
   else if (customShocks) Object.assign(patch, { activePresetId: "custom", shocks: customShocks, source: "fallback" as const });
   applyControlParams(params, patch);
   return Object.keys(patch).length > 0 ? patch : null;

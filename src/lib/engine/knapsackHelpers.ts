@@ -18,7 +18,7 @@ export function getCatalogSignature(skus: readonly SkuItem[]): string {
   return skus
     .map(
       (s) =>
-        `${s.id}:${s.supplierId}:${s.category}:${s.isImported ? 1 : 0}:${s.unitCostInr}:${s.holdingCostPct}:${s.orderCostInr}:${s.lineStopCostPerDayInr}:${s.dailyDemandMean}:${s.dailyDemandStd}:${s.baseLeadTimeDays}:${s.currentStock}:${s.onOrderQty}:${s.onOrderEtaDays}`
+        `${s.id}:${s.supplierId}:${s.category}:${s.isImported ? 1 : 0}:${s.unitCostInr}:${s.holdingCostPct}:${s.orderCostInr}:${s.lineStopCostPerDayInr}:${s.dailyDemandMean}:${s.dailyDemandStd}:${s.baseLeadTimeDays}:${s.currentStock}:${s.onOrderQty}:${s.onOrderEtaDays}:${s.customerIds.join(",")}`
     )
     .join("|");
 }

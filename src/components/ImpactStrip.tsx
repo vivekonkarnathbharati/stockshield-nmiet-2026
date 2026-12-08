@@ -2,7 +2,7 @@
 
 import { memo } from "react";
 import { IndianRupee, PackageCheck, ShieldAlert, Wallet } from "lucide-react";
-import { fmtInr } from "@/lib/format";
+import { fmtInr, roundTo } from "@/lib/format";
 import type { SimulationSummary } from "@/lib/types";
 
 function KpiCard({
@@ -35,7 +35,7 @@ function KpiCard({
 
 export const ImpactStrip = memo(function ImpactStrip({ simulation }: { simulation: SimulationSummary }) {
   const budgetPct = simulation.budgetInr > 0 ? Math.min(100, Math.round((simulation.capitalUsedInr / simulation.budgetInr) * 100)) : 0;
-  const riskDelta = Math.max(0, Number((simulation.weightedRiskBeforePct - simulation.weightedRiskAfterPct).toFixed(1)));
+  const riskDelta = Math.max(0, roundTo(simulation.weightedRiskBeforePct - simulation.weightedRiskAfterPct, 1));
 
   return (
     <section aria-label="Scenario Impact Summary" className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">

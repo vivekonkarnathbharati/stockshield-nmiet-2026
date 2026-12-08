@@ -26,10 +26,10 @@ export const HeaderBar = memo(function HeaderBar({
           <button
             type="button"
             onClick={onToggleSidebar}
-            aria-label={sidebarOpen ? "Hide sidebar" : "Show sidebar"}
+            aria-label={sidebarOpen ? "Hide controls sidebar" : "Show controls sidebar"}
             aria-expanded={sidebarOpen}
             aria-controls="controls-sidebar"
-            title={sidebarOpen ? "Hide sidebar" : "Show sidebar"}
+            title={sidebarOpen ? "Hide controls sidebar" : "Show controls sidebar"}
             className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
           >
             {sidebarOpen ? <PanelLeftClose className="h-4 w-4" aria-hidden="true" /> : <PanelLeftOpen className="h-4 w-4" aria-hidden="true" />}

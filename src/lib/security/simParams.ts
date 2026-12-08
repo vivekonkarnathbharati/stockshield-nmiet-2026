@@ -14,8 +14,10 @@ export function jsonError(error: string, status: number): NextResponse {
 }
 
 export function getClientIp(req: Request): string {
-  const fwd = req.headers.get("x-forwarded-for");
-  return fwd ? fwd.split(",")[0].trim() : "local";
+  const fwd = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
+  if (fwd) return fwd;
+  const realIp = req.headers.get("x-real-ip")?.trim();
+  return realIp || "local";
 }
 
 export interface ExtractedSimParams {
